@@ -1,0 +1,6 @@
+__pycache__/
+tests/__pycache__/
+tests/empty/
+tests/snapshot/
+tests/*result.json
+tests/*.log

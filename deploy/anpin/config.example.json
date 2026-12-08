@@ -1,0 +1,14 @@
+{
+  "production_enabled": false,
+  "mixed_version_compatibility_verified": false,
+  "image_repository": "ghcr.io/peterandhelen/anpin",
+  "signing_identity_regexp": "^https://github\\.com/peterandhelen/anpin/\\.github/workflows/anpin-release\\.yml@refs/tags/v[0-9]+\\.[0-9]+\\.[0-9]+-anpin\\.[0-9]+$",
+  "app_config": "/etc/anpin-deploy/app-config.yaml",
+  "database_scope": "production-sub2api",
+  "backup_receipt": "/etc/anpin-deploy/backup-receipt.json",
+  "backup_max_age_seconds": 21600,
+  "docker_network": "anpin-production",
+  "slots": {"blue": 18081, "green": 18082},
+  "nginx_upstream_file": "/etc/nginx/anpin-active.inc",
+  "public_health_url": "https://YOUR_DOMAIN/health"
+}

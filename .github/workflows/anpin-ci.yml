@@ -1,0 +1,56 @@
+name: Anpin CI
+on:
+  push:
+    branches: [main, 'anpin/**']
+  pull_request:
+  workflow_call:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Default suite
+        working-directory: backend
+        run: go test -timeout 15m -p 4 ./...
+      - name: Custom and official unit suites
+        working-directory: backend
+        run: go test -timeout 15m -tags unit -p 4 -parallel 1 ./internal/handler/... ./internal/payment/... ./internal/repository/... ./internal/service/... ./migrations/...
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - working-directory: frontend
+        run: pnpm install --frozen-lockfile
+      - working-directory: frontend
+        run: pnpm test:run --maxWorkers=3 --minWorkers=1
+      - working-directory: frontend
+        run: pnpm build
+  delivery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s deploy/anpin/tests -v
+      - run: bash -n deploy/anpin/ssh-deploy.sh
+      - run: python3 -m compileall -q deploy/anpin
+      - name: Validate Actions workflows
+        run: docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -shellcheck= .github/workflows/anpin-*.yml

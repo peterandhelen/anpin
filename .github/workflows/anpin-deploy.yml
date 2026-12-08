@@ -1,0 +1,93 @@
+name: Anpin Deploy Approved Release
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: '已发布定制标签，例如 v0.2.27-anpin.1'
+        required: true
+        type: string
+      acknowledge_migrations:
+        description: '已审阅迁移、验证备份及新旧版本共存兼容性'
+        required: true
+        default: false
+        type: boolean
+permissions:
+  contents: read
+  packages: read
+concurrency:
+  group: anpin-production-deploy
+  cancel-in-progress: false
+jobs:
+  staging:
+    if: github.ref == 'refs/heads/main' && inputs.acknowledge_migrations
+    environment: staging
+    runs-on: [self-hosted, linux, x64, anpin-staging]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate and fetch release
+        env:
+          TAG: ${{ inputs.release_tag }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-anpin\.[0-9]+$ ]]
+          mkdir -p "$RUNNER_TEMP/anpin-$GITHUB_RUN_ID"
+          gh release download "$TAG" --pattern release-manifest.json --dir "$RUNNER_TEMP/anpin-$GITHUB_RUN_ID"
+          python3 deploy/anpin/manifest.py "$RUNNER_TEMP/anpin-$GITHUB_RUN_ID/release-manifest.json" "$TAG" >> "$GITHUB_ENV"
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: sigstore/cosign-installer@v3
+      - name: Verify and test identical release on staging server
+        env:
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          cosign verify --certificate-identity "https://github.com/peterandhelen/anpin/.github/workflows/anpin-release.yml@refs/tags/$TAG" --certificate-oidc-issuer https://token.actions.githubusercontent.com "ghcr.io/peterandhelen/anpin@$ANPIN_DIGEST"
+          export ANPIN_TEST_IMAGE="ghcr.io/peterandhelen/anpin@$ANPIN_DIGEST"
+          docker pull "$ANPIN_TEST_IMAGE"
+          python3 deploy/anpin/tests/sidecar_v0217.py run empty
+          python3 deploy/anpin/tests/empty_business_v0217.py
+          python3 deploy/anpin/tests/empty_payment_e2e_v0217.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: staging-evidence-${{ github.run_id }}
+          path: deploy/anpin/tests/*result.json
+      - name: Clean isolated stack
+        if: always()
+        run: python3 deploy/anpin/tests/sidecar_v0217.py cleanup empty
+  deploy:
+    needs: staging
+    if: github.ref == 'refs/heads/main' && inputs.acknowledge_migrations
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download approved release manifest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-anpin\.[0-9]+$ ]]
+          gh release download "$TAG" --pattern release-manifest.json --dir "$RUNNER_TEMP/anpin-release"
+          python3 deploy/anpin/manifest.py "$RUNNER_TEMP/anpin-release/release-manifest.json" "$TAG" >> "$GITHUB_ENV"
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: sigstore/cosign-installer@v3
+      - name: Verify validated release signature
+        run: |
+          cosign verify --certificate-identity "https://github.com/peterandhelen/anpin/.github/workflows/anpin-release.yml@refs/tags/${{ inputs.release_tag }}" --certificate-oidc-issuer https://token.actions.githubusercontent.com "ghcr.io/peterandhelen/anpin@$ANPIN_DIGEST"
+      - name: Deploy through preinstalled restricted controller
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: bash deploy/anpin/ssh-deploy.sh

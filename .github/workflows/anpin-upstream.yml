@@ -1,0 +1,51 @@
+name: Anpin Merge Upstream
+on:
+  workflow_dispatch:
+    inputs:
+      upstream_tag:
+        description: '官方标签，例如 v0.2.28；有冲突时必须人工处理'
+        required: true
+        type: string
+permissions:
+  contents: write
+  pull-requests: write
+concurrency:
+  group: anpin-upstream
+  cancel-in-progress: false
+jobs:
+  propose:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Merge official tag without discarding customizations
+        env:
+          TAG: ${{ inputs.upstream_tag }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          git config user.name 'anpin-upstream-bot'
+          git config user.email 'anpin-upstream-bot@users.noreply.github.com'
+          git remote add upstream https://github.com/Wei-Shaw/sub2api.git
+          git fetch --no-tags upstream "refs/tags/$TAG"
+          commit=$(git rev-parse 'FETCH_HEAD^{commit}')
+          branch="anpin/upstream-${TAG}-${GITHUB_RUN_ID}"
+          git switch -c "$branch"
+          if ! git merge --no-ff --no-edit "$commit" > merge.log 2>&1; then
+            git diff --name-only --diff-filter=U >> merge.log
+            cat merge.log
+            echo '存在合并冲突：未推送、未发布。请从此官方 commit 人工合并。' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          git push origin "HEAD:refs/heads/$branch"
+          gh pr create --base main --head "$branch" --title "Merge upstream $TAG into Anpin custom" --body "官方 commit: $commit。保留定制功能；必须通过 Anpin CI、检查新增迁移并人工审阅。由 GITHUB_TOKEN 创建的 PR 可能不会自动触发 CI，请在 PR 上关闭/重新打开以触发，或使用 GitHub App token。不要未经测试直接合并。"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: upstream-merge-report
+          path: merge.log

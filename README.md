@@ -1,3 +1,5 @@
+> **Anpin 定制版**：发布、隔离回测、人工审批部署说明见 [ANPIN-DELIVERY.md](ANPIN-DELIVERY.md)。内置官方更新按钮不保留定制功能，请勿用于此分支。
+
 <div align="center">
 
 <img src="assets/logo.svg" alt="Sub2API Logo" width="128" />
