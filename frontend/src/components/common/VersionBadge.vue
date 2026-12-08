@@ -115,6 +115,7 @@
               </div>
 
               <!-- Priority 1: Update error (must check before hasUpdate) -->
+              <div v-if="deploymentMessage" class="mb-2 text-sm text-blue-600">{{ deploymentMessage }}</div>
               <div v-if="updateError" class="space-y-2">
                 <div
                   class="flex items-center gap-3 rounded-lg border border-red-200 bg-red-50 p-3 dark:border-red-800/50 dark:bg-red-900/20"
@@ -643,6 +644,7 @@ import { useI18n } from 'vue-i18n'
 import { useAuthStore, useAppStore } from '@/stores'
 import {
   performUpdate,
+  getDeploymentStatus,
   restartService,
   getRollbackVersions,
   rollback as rollbackAPI,
@@ -651,9 +653,9 @@ import {
 import { useClipboard } from '@/composables/useClipboard'
 import Icon from '@/components/icons/Icon.vue'
 
-const GITHUB_REPO = 'Wei-Shaw/sub2api'
+const GITHUB_REPO = 'peterandhelen/anpin'
 // Docker Hub image published by CI (tags carry no "v" prefix, e.g. weishaw/sub2api:0.1.146)
-const DOCKER_IMAGE = 'weishaw/sub2api'
+const DOCKER_IMAGE = 'ghcr.io/peterandhelen/anpin'
 
 const { t } = useI18n()
 
@@ -679,6 +681,7 @@ const buildType = computed(() => appStore.buildType)
 
 // Update process states (local to this component)
 const updating = ref(false)
+const deploymentMessage = ref('')
 const restarting = ref(false)
 const needRestart = ref(false)
 const updateError = ref('')
@@ -760,6 +763,18 @@ async function handleUpdate() {
 
   try {
     const result = await performUpdate()
+    if (result.deployment_queued) {
+      for (let attempt=0; attempt<360; attempt++) {
+        await new Promise(resolve => setTimeout(resolve, 3000))
+        let state
+        try { state = await getDeploymentStatus() } catch { continue }
+        deploymentMessage.value = state.message || state.state
+        if (state.state === 'failed') throw new Error((state.message || '更新失败') + ': ' + (state.error || ''))
+        if (state.state === 'succeeded') { window.location.reload(); return }
+      }
+      throw new Error('更新仍在运行或连接超时，请刷新后查看状态；不要重复提交')
+    }
+
     successKind.value = 'update'
     updateSuccess.value = true
     needRestart.value = result.need_restart

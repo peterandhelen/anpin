@@ -71,6 +71,16 @@ func (h *SystemHandler) GetVersion(c *gin.Context) {
 // CheckUpdates checks for available updates
 // GET /api/v1/admin/system/check-updates
 func (h *SystemHandler) CheckUpdates(c *gin.Context) {
+	if c.Query("deployment_status") == "true" {
+		value, err := service.AnpinDeploymentStatus(c.Request.Context())
+		if err != nil {
+			response.Error(c, http.StatusBadGateway, err.Error())
+			return
+		}
+		response.Success(c, value)
+		return
+	}
+
 	force := c.Query("force") == "true"
 	info, err := h.updateSvc.CheckUpdate(c.Request.Context(), force)
 	if err != nil {
@@ -121,9 +131,10 @@ func (h *SystemHandler) PerformUpdate(c *gin.Context) {
 		succeeded = true
 
 		return gin.H{
-			"message":      "Update completed. Please restart the service.",
-			"need_restart": true,
-			"operation_id": lock.OperationID(),
+			"message":           "Update queued",
+			"need_restart":      !service.AnpinUpdateEnabled(),
+			"deployment_queued": service.AnpinUpdateEnabled(),
+			"operation_id":      lock.OperationID(),
 		}, nil
 	})
 }
@@ -201,6 +212,10 @@ func (h *SystemHandler) Rollback(c *gin.Context) {
 // RestartService restarts the systemd service
 // POST /api/v1/admin/system/restart
 func (h *SystemHandler) RestartService(c *gin.Context) {
+	if service.AnpinUpdateEnabled() {
+		response.Error(c, http.StatusConflict, "镜像更新自动切换，无需手动重启")
+		return
+	}
 	operationID := buildSystemOperationID(c, "restart")
 	payload := gin.H{"operation_id": operationID}
 	executeAdminIdempotentJSON(c, "admin.system.restart", payload, service.DefaultSystemOperationIdempotencyTTL(), func(ctx context.Context) (any, error) {

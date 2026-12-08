@@ -85,3 +85,9 @@ python3 deploy/anpin/tests/sidecar_v0217.py cleanup empty
 ```
 
 测试只创建固定前缀 anpin-delivery-ci 的独立容器和 internal 网络，不读取生产配置。合成数据回测不能替代生产全量副本迁移演练。
+
+
+## Website updates (isolated preview only)
+The version menu reads validated releases from peterandhelen/anpin. When ANPIN_UPDATE_SOCKET is configured, it requests the host preview_updater.py over a Unix socket. The host verifies the signed digest, snapshots the isolated test database, starts a candidate, checks health, then switches the Nginx preview upstream. The UI polls task status and reloads after success. Container mode blocks in-place binary replacement and manual restart.
+The broker only permits the isolated test Docker network and fixed fixture data path. It is not a production deployment broker. Install cosign on the host; GHCR must be public or the host must have a read-only package credential. Private GitHub API access is not configured. The website does not mount the Docker socket.
+The admin update button executes the isolated preview deployment immediately and does not use the GitHub production approval environment. Production deployments continue through the separate approved workflow. The current preview uses HTTP; do not store production credentials there.

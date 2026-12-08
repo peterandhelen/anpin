@@ -43,6 +43,7 @@ export async function checkUpdates(force = false): Promise<VersionInfo> {
 export interface UpdateResult {
   message: string
   need_restart: boolean
+  deployment_queued?: boolean
 }
 
 export interface RollbackVersionInfo {
@@ -111,3 +112,9 @@ export const systemAPI = {
 }
 
 export default systemAPI
+
+export interface DeploymentStatus { state: string; message?: string; error?: string; target?: string }
+export async function getDeploymentStatus(): Promise<DeploymentStatus> {
+ const {data} = await apiClient.get<DeploymentStatus>('/admin/system/check-updates', {params:{deployment_status:'true'}})
+ return data
+}

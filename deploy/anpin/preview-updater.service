@@ -1,0 +1,11 @@
+[Unit]
+Description=Anpin isolated preview image updater
+After=docker.service nginx.service network-online.target
+Requires=docker.service
+[Service]
+ExecStart=/usr/bin/python3 /opt/sub2api-custom-upgrade/source/deploy/anpin/preview_updater.py
+Restart=on-failure
+RestartSec=5
+UMask=0077
+[Install]
+WantedBy=multi-user.target

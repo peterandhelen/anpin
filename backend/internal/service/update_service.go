@@ -28,9 +28,9 @@ var (
 )
 
 const (
-	updateCacheKey = "update_check_cache"
+	updateCacheKey = "anpin_update_check_cache"
 	updateCacheTTL = 1200 // 20 minutes
-	githubRepo     = "Wei-Shaw/sub2api"
+	githubRepo     = "peterandhelen/anpin"
 
 	// Security: allowed download domains for updates
 	allowedDownloadHost = "github.com"
@@ -131,6 +131,9 @@ type GitHubAsset struct {
 
 // CheckUpdate checks for available updates
 func (s *UpdateService) CheckUpdate(ctx context.Context, force bool) (*UpdateInfo, error) {
+	if AnpinUpdateEnabled() {
+		return s.anpinCheck(ctx, force)
+	}
 	// Try cache first
 	if !force {
 		if cached, err := s.getFromCache(ctx); err == nil && cached != nil {
@@ -172,13 +175,24 @@ func (s *UpdateService) PerformUpdate(ctx context.Context) error {
 		return ErrNoUpdateAvailable
 	}
 
-	return s.applyReleaseAssets(ctx, info.ReleaseInfo.Assets)
+	var queued map[string]any
+	if AnpinUpdateEnabled() {
+		return anpinRequest(ctx, "POST", "/update", &queued)
+	}
+	return s.legacyApplyReleaseAssets(ctx, info.ReleaseInfo.Assets)
 }
 
 // applyReleaseAssets downloads the platform archive from the given release assets,
 // verifies its checksum, and atomically swaps the running binary.
 // Shared by PerformUpdate (latest) and RollbackToVersion (specific older version).
 func (s *UpdateService) applyReleaseAssets(ctx context.Context, releaseAssets []Asset) error {
+	if AnpinUpdateEnabled() {
+		return fmt.Errorf("定制容器版本禁止二进制替换，请使用宿主镜像更新服务")
+	}
+	return s.legacyApplyReleaseAssets(ctx, releaseAssets)
+}
+
+func (s *UpdateService) legacyApplyReleaseAssets(ctx context.Context, releaseAssets []Asset) error {
 	// Find matching archive and checksum for current platform
 	archiveName := s.getArchiveName()
 	var downloadURL string
@@ -281,6 +295,13 @@ func (s *UpdateService) applyReleaseAssets(ctx context.Context, releaseAssets []
 
 // Rollback restores the previous version
 func (s *UpdateService) Rollback() error {
+	if AnpinUpdateEnabled() {
+		return fmt.Errorf("镜像回退须核对数据库兼容性，请由部署管理员执行")
+	}
+	return s.legacyRollback()
+}
+
+func (s *UpdateService) legacyRollback() error {
 	exePath, err := os.Executable()
 	if err != nil {
 		return fmt.Errorf("failed to get executable path: %w", err)
@@ -307,6 +328,13 @@ func (s *UpdateService) Rollback() error {
 // strictly older than the current version (the current version itself is excluded),
 // newest first. Draft and prerelease entries are skipped.
 func (s *UpdateService) ListRollbackVersions(ctx context.Context) ([]RollbackVersion, error) {
+	if AnpinUpdateEnabled() {
+		return []RollbackVersion{}, nil
+	}
+	return s.legacyListRollbackVersions(ctx)
+}
+
+func (s *UpdateService) legacyListRollbackVersions(ctx context.Context) ([]RollbackVersion, error) {
 	releases, err := s.fetchRollbackCandidates(ctx)
 	if err != nil {
 		return nil, err
