@@ -16,6 +16,7 @@ import (
 	dbent "github.com/Wei-Shaw/sub2api/ent"
 	"github.com/Wei-Shaw/sub2api/ent/paymentauditlog"
 	"github.com/Wei-Shaw/sub2api/ent/paymentorder"
+	dbuser "github.com/Wei-Shaw/sub2api/ent/user"
 	"github.com/Wei-Shaw/sub2api/internal/payment"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/servertiming"
@@ -140,6 +141,12 @@ func (s *PaymentService) confirmPayment(ctx context.Context, oid int64, tradeNo 
 	if math.Abs(paid-o.PayAmount) > paymentAmountToleranceForCurrency(PaymentOrderCurrency(o)) {
 		s.writeAuditLog(ctx, o.ID, "PAYMENT_AMOUNT_MISMATCH", pk, map[string]any{"expected": o.PayAmount, "paid": paid, "tradeNo": tradeNo})
 		return fmt.Errorf("amount mismatch: expected %s, got %s", strconv.FormatFloat(o.PayAmount, 'f', -1, 64), strconv.FormatFloat(paid, 'f', -1, 64))
+	}
+	if payment.GetBasePaymentType(expectedProviderKey) == payment.TypeEasyPay || payment.GetBasePaymentType(strings.TrimSpace(pk)) == payment.TypeEasyPay {
+		tradeNo = strings.TrimSpace(tradeNo)
+		if err := s.claimEasyPayTradeNo(ctx, o.ID, tradeNo); err != nil {
+			return err
+		}
 	}
 	return s.toPaid(ctx, o, tradeNo, paid, pk)
 }
@@ -461,21 +468,36 @@ func (s *PaymentService) markCompleted(ctx context.Context, o *dbent.PaymentOrde
 	if lease == nil {
 		return errors.New("missing payment fulfillment lease")
 	}
+	tx, err := s.entClient.Tx(ctx)
+	if err != nil {
+		return fmt.Errorf("begin mark completed tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	txClient := tx.Client()
+	txCtx := dbent.NewTxContext(ctx, tx)
 	now := time.Now()
-	updated, err := s.entClient.PaymentOrder.Update().Where(
+	updated, err := txClient.PaymentOrder.Update().Where(
 		paymentorder.IDEQ(o.ID),
 		paymentorder.StatusEQ(OrderStatusRecharging),
 		paymentorder.UpdatedAtEQ(lease.version),
-	).SetStatus(OrderStatusCompleted).SetCompletedAt(now).Save(ctx)
+	).SetStatus(OrderStatusCompleted).SetCompletedAt(now).Save(txCtx)
 	if err != nil {
 		return fmt.Errorf("mark completed: %w", err)
 	}
 	if updated == 0 {
-		current, getErr := s.entClient.PaymentOrder.Get(ctx, o.ID)
+		current, getErr := txClient.PaymentOrder.Get(txCtx, o.ID)
 		if getErr == nil && current.Status == OrderStatusCompleted {
 			return nil
 		}
 		return infraerrors.Conflict("CONFLICT", "fulfillment lease was lost before completion")
+	}
+	if auditAction == "RECHARGE_SUCCESS" {
+		if err := s.applyBalanceRechargeProgress(txCtx, txClient, o); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit mark completed tx: %w", err)
 	}
 	if !s.hasAuditLog(ctx, o.ID, auditAction) {
 		s.writeAuditLog(ctx, o.ID, auditAction, "system", map[string]any{
@@ -486,6 +508,68 @@ func (s *PaymentService) markCompleted(ctx context.Context, o *dbent.PaymentOrde
 		s.dispatchPaymentFulfillmentNotification(o, auditAction)
 	}
 	return nil
+}
+
+func (s *PaymentService) applyBalanceRechargeProgress(ctx context.Context, client *dbent.Client, o *dbent.PaymentOrder) error {
+	if client == nil || o == nil || o.PayAmount <= 0 {
+		return nil
+	}
+	// total_recharged and membership thresholds are denominated in CNY. Provider
+	// snapshots pin the paid currency but carry no recharge-to-CNY conversion.
+	// The configured USD rate applies only to subscription pricing. Do not use a
+	// current provider config (or guess a rate) for historical balance orders.
+	currency := payment.DefaultPaymentCurrency
+	if raw, exists := o.ProviderSnapshot["currency"]; exists {
+		var err error
+		rawCurrency := psSnapshotStringValue(raw)
+		currency, err = payment.NormalizePaymentCurrency(rawCurrency)
+		if rawCurrency == "" || err != nil || currency != payment.DefaultPaymentCurrency {
+			slog.Warn("membership progress skipped: no trusted CNY conversion", "order_id", o.ID, "currency", psSnapshotStringValue(raw))
+			return nil
+		}
+	}
+	updated, err := client.User.Update().Where(dbuser.IDEQ(o.UserID), dbuser.DeletedAtIsNil()).AddTotalRecharged(o.PayAmount).Save(ctx)
+	if err != nil {
+		return fmt.Errorf("update total recharged: %w", err)
+	}
+	if updated == 0 {
+		return ErrUserNotFound
+	}
+	user, err := client.User.Get(ctx, o.UserID)
+	if err != nil {
+		return fmt.Errorf("load user for membership refresh: %w", err)
+	}
+	if user.MembershipTierManual || user.MembershipExempt {
+		return nil
+	}
+	tierID, tierName, found, err := resolveAutomaticMembershipTierForTotal(ctx, client, user.TotalRecharged)
+	if err != nil {
+		return fmt.Errorf("resolve membership tier: %w", err)
+	}
+	update := client.User.UpdateOneID(o.UserID)
+	if found {
+		update = update.SetMembershipTierID(tierID).SetMembershipTierName(tierName)
+	} else {
+		update = update.ClearMembershipTierID().SetMembershipTierName("")
+	}
+	return update.Exec(ctx)
+}
+
+func resolveAutomaticMembershipTierForTotal(ctx context.Context, client *dbent.Client, total float64) (int64, string, bool, error) {
+	rows, err := client.QueryContext(ctx, `SELECT id, name FROM membership_tiers WHERE enabled = true AND threshold_cny <= $1 ORDER BY threshold_cny DESC, sort_order DESC, id DESC LIMIT 1`, total)
+	if err != nil {
+		return 0, "", false, err
+	}
+	defer rows.Close()
+	if !rows.Next() {
+		return 0, "", false, rows.Err()
+	}
+	var id int64
+	var name string
+	if err := rows.Scan(&id, &name); err != nil {
+		return 0, "", false, err
+	}
+	return id, name, true, rows.Err()
 }
 
 func (s *PaymentService) dispatchPaymentFulfillmentNotification(o *dbent.PaymentOrder, auditAction string) {

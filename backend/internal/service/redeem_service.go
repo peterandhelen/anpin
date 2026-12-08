@@ -31,6 +31,18 @@ const (
 
 type redeemRateLimitPolicy uint8
 
+type skipTotalRechargedContextKey struct{}
+
+// ContextSkipTotalRecharged marks an internal balance credit whose recharge
+// total is accounted for by the surrounding payment completion transaction.
+func ContextSkipTotalRecharged(ctx context.Context) context.Context {
+	return context.WithValue(ctx, skipTotalRechargedContextKey{}, true)
+}
+
+func ShouldSkipTotalRecharged(ctx context.Context) bool {
+	return ctx != nil && ctx.Value(skipTotalRechargedContextKey{}) == true
+}
+
 const (
 	enforceRedeemRateLimit redeemRateLimitPolicy = iota
 	bypassRedeemRateLimit
@@ -400,7 +412,9 @@ func (s *RedeemService) Redeem(ctx context.Context, userID int64, code string) (
 // redeem failure counter. All code validation and transactional updates remain
 // identical to the public redemption path.
 func (s *RedeemService) redeemForPaymentFulfillment(ctx context.Context, userID int64, code string) (*RedeemCode, error) {
-	return s.redeem(ContextSkipRedeemAffiliate(ctx), userID, code, bypassRedeemRateLimit)
+	ctx = ContextSkipRedeemAffiliate(ctx)
+	ctx = ContextSkipTotalRecharged(ctx)
+	return s.redeem(ctx, userID, code, bypassRedeemRateLimit)
 }
 
 // RedeemForAdminFulfillment is restricted to trusted admin fulfillment.

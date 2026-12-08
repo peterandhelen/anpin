@@ -585,7 +585,10 @@ export default {
         concurrencyPlaceholder: '0 = unlimited',
         concurrencyHint: 'Max concurrent requests for this user; 0 = unlimited.',
         rpmLimitPlaceholder: '0 = unlimited',
-        rpmLimitHint: 'Max requests per minute for this user; 0 = unlimited. Acts as a fallback only when the group has no rpm_limit set.'
+        rpmLimitHint: 'Max requests per minute for this user; 0 = unlimited. Acts as a fallback only when the group has no rpm_limit set.',
+        membershipEnabled: 'Membership Benefits',
+        membershipEnabledHint: 'When disabled, this user no longer receives membership services (membership recharge bonuses and automatic tier upgrades).',
+        membershipTier: 'Current Membership Tier'
       },
       columns: {
         user: 'User',
@@ -605,6 +608,7 @@ export default {
         usageAntigravity: 'Usage (Antigravity)',
         concurrency: 'Concurrency',
         status: 'Status',
+        membership: 'Membership',
         lastActive: 'Last Active',
         lastUsed: 'Last Used',
         created: 'Created',
@@ -646,6 +650,12 @@ export default {
       failedToUpdate: 'Failed to update user',
       failedToDelete: 'Failed to delete user',
       failedToToggle: 'Failed to update user status',
+      membershipOn: 'Enabled',
+      membershipOff: 'Disabled',
+      membershipDisabledTag: 'Membership off',
+      membershipNormalTier: 'Regular user',
+      membershipToggleSuccess: 'Membership updated',
+      membershipToggleFailed: 'Failed to update membership',
       failedToLoadApiKeys: 'Failed to load user API keys',
       emailRequired: 'Please enter email',
       concurrencyNonNegative: 'Concurrency cannot be negative; 0 = unlimited',

@@ -48870,6 +48870,11 @@ type UserMutation struct {
 	balance_notify_extra_emails   *string
 	total_recharged               *float64
 	addtotal_recharged            *float64
+	membership_tier_id            *int64
+	addmembership_tier_id         *int64
+	membership_tier_name          *string
+	membership_tier_manual        *bool
+	membership_exempt             *bool
 	rpm_limit                     *int
 	addrpm_limit                  *int
 	clearedFields                 map[string]struct{}
@@ -50058,6 +50063,184 @@ func (m *UserMutation) ResetTotalRecharged() {
 	m.addtotal_recharged = nil
 }
 
+// SetMembershipTierID sets the "membership_tier_id" field.
+func (m *UserMutation) SetMembershipTierID(i int64) {
+	m.membership_tier_id = &i
+	m.addmembership_tier_id = nil
+}
+
+// MembershipTierID returns the value of the "membership_tier_id" field in the mutation.
+func (m *UserMutation) MembershipTierID() (r int64, exists bool) {
+	v := m.membership_tier_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMembershipTierID returns the old "membership_tier_id" field's value of the User entity.
+// If the User object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserMutation) OldMembershipTierID(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMembershipTierID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMembershipTierID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMembershipTierID: %w", err)
+	}
+	return oldValue.MembershipTierID, nil
+}
+
+// AddMembershipTierID adds i to the "membership_tier_id" field.
+func (m *UserMutation) AddMembershipTierID(i int64) {
+	if m.addmembership_tier_id != nil {
+		*m.addmembership_tier_id += i
+	} else {
+		m.addmembership_tier_id = &i
+	}
+}
+
+// AddedMembershipTierID returns the value that was added to the "membership_tier_id" field in this mutation.
+func (m *UserMutation) AddedMembershipTierID() (r int64, exists bool) {
+	v := m.addmembership_tier_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearMembershipTierID clears the value of the "membership_tier_id" field.
+func (m *UserMutation) ClearMembershipTierID() {
+	m.membership_tier_id = nil
+	m.addmembership_tier_id = nil
+	m.clearedFields[user.FieldMembershipTierID] = struct{}{}
+}
+
+// MembershipTierIDCleared returns if the "membership_tier_id" field was cleared in this mutation.
+func (m *UserMutation) MembershipTierIDCleared() bool {
+	_, ok := m.clearedFields[user.FieldMembershipTierID]
+	return ok
+}
+
+// ResetMembershipTierID resets all changes to the "membership_tier_id" field.
+func (m *UserMutation) ResetMembershipTierID() {
+	m.membership_tier_id = nil
+	m.addmembership_tier_id = nil
+	delete(m.clearedFields, user.FieldMembershipTierID)
+}
+
+// SetMembershipTierName sets the "membership_tier_name" field.
+func (m *UserMutation) SetMembershipTierName(s string) {
+	m.membership_tier_name = &s
+}
+
+// MembershipTierName returns the value of the "membership_tier_name" field in the mutation.
+func (m *UserMutation) MembershipTierName() (r string, exists bool) {
+	v := m.membership_tier_name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMembershipTierName returns the old "membership_tier_name" field's value of the User entity.
+// If the User object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserMutation) OldMembershipTierName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMembershipTierName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMembershipTierName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMembershipTierName: %w", err)
+	}
+	return oldValue.MembershipTierName, nil
+}
+
+// ResetMembershipTierName resets all changes to the "membership_tier_name" field.
+func (m *UserMutation) ResetMembershipTierName() {
+	m.membership_tier_name = nil
+}
+
+// SetMembershipTierManual sets the "membership_tier_manual" field.
+func (m *UserMutation) SetMembershipTierManual(b bool) {
+	m.membership_tier_manual = &b
+}
+
+// MembershipTierManual returns the value of the "membership_tier_manual" field in the mutation.
+func (m *UserMutation) MembershipTierManual() (r bool, exists bool) {
+	v := m.membership_tier_manual
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMembershipTierManual returns the old "membership_tier_manual" field's value of the User entity.
+// If the User object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserMutation) OldMembershipTierManual(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMembershipTierManual is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMembershipTierManual requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMembershipTierManual: %w", err)
+	}
+	return oldValue.MembershipTierManual, nil
+}
+
+// ResetMembershipTierManual resets all changes to the "membership_tier_manual" field.
+func (m *UserMutation) ResetMembershipTierManual() {
+	m.membership_tier_manual = nil
+}
+
+// SetMembershipExempt sets the "membership_exempt" field.
+func (m *UserMutation) SetMembershipExempt(b bool) {
+	m.membership_exempt = &b
+}
+
+// MembershipExempt returns the value of the "membership_exempt" field in the mutation.
+func (m *UserMutation) MembershipExempt() (r bool, exists bool) {
+	v := m.membership_exempt
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMembershipExempt returns the old "membership_exempt" field's value of the User entity.
+// If the User object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserMutation) OldMembershipExempt(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMembershipExempt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMembershipExempt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMembershipExempt: %w", err)
+	}
+	return oldValue.MembershipExempt, nil
+}
+
+// ResetMembershipExempt resets all changes to the "membership_exempt" field.
+func (m *UserMutation) ResetMembershipExempt() {
+	m.membership_exempt = nil
+}
+
 // SetRpmLimit sets the "rpm_limit" field.
 func (m *UserMutation) SetRpmLimit(i int) {
 	m.rpm_limit = &i
@@ -50850,7 +51033,7 @@ func (m *UserMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *UserMutation) Fields() []string {
-	fields := make([]string, 0, 25)
+	fields := make([]string, 0, 29)
 	if m.created_at != nil {
 		fields = append(fields, user.FieldCreatedAt)
 	}
@@ -50923,6 +51106,18 @@ func (m *UserMutation) Fields() []string {
 	if m.total_recharged != nil {
 		fields = append(fields, user.FieldTotalRecharged)
 	}
+	if m.membership_tier_id != nil {
+		fields = append(fields, user.FieldMembershipTierID)
+	}
+	if m.membership_tier_name != nil {
+		fields = append(fields, user.FieldMembershipTierName)
+	}
+	if m.membership_tier_manual != nil {
+		fields = append(fields, user.FieldMembershipTierManual)
+	}
+	if m.membership_exempt != nil {
+		fields = append(fields, user.FieldMembershipExempt)
+	}
 	if m.rpm_limit != nil {
 		fields = append(fields, user.FieldRpmLimit)
 	}
@@ -50982,6 +51177,14 @@ func (m *UserMutation) Field(name string) (ent.Value, bool) {
 		return m.BalanceNotifyExtraEmails()
 	case user.FieldTotalRecharged:
 		return m.TotalRecharged()
+	case user.FieldMembershipTierID:
+		return m.MembershipTierID()
+	case user.FieldMembershipTierName:
+		return m.MembershipTierName()
+	case user.FieldMembershipTierManual:
+		return m.MembershipTierManual()
+	case user.FieldMembershipExempt:
+		return m.MembershipExempt()
 	case user.FieldRpmLimit:
 		return m.RpmLimit()
 	}
@@ -51041,6 +51244,14 @@ func (m *UserMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldBalanceNotifyExtraEmails(ctx)
 	case user.FieldTotalRecharged:
 		return m.OldTotalRecharged(ctx)
+	case user.FieldMembershipTierID:
+		return m.OldMembershipTierID(ctx)
+	case user.FieldMembershipTierName:
+		return m.OldMembershipTierName(ctx)
+	case user.FieldMembershipTierManual:
+		return m.OldMembershipTierManual(ctx)
+	case user.FieldMembershipExempt:
+		return m.OldMembershipExempt(ctx)
 	case user.FieldRpmLimit:
 		return m.OldRpmLimit(ctx)
 	}
@@ -51220,6 +51431,34 @@ func (m *UserMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetTotalRecharged(v)
 		return nil
+	case user.FieldMembershipTierID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMembershipTierID(v)
+		return nil
+	case user.FieldMembershipTierName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMembershipTierName(v)
+		return nil
+	case user.FieldMembershipTierManual:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMembershipTierManual(v)
+		return nil
+	case user.FieldMembershipExempt:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMembershipExempt(v)
+		return nil
 	case user.FieldRpmLimit:
 		v, ok := value.(int)
 		if !ok {
@@ -51250,6 +51489,9 @@ func (m *UserMutation) AddedFields() []string {
 	if m.addtotal_recharged != nil {
 		fields = append(fields, user.FieldTotalRecharged)
 	}
+	if m.addmembership_tier_id != nil {
+		fields = append(fields, user.FieldMembershipTierID)
+	}
 	if m.addrpm_limit != nil {
 		fields = append(fields, user.FieldRpmLimit)
 	}
@@ -51271,6 +51513,8 @@ func (m *UserMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedBalanceNotifyThreshold()
 	case user.FieldTotalRecharged:
 		return m.AddedTotalRecharged()
+	case user.FieldMembershipTierID:
+		return m.AddedMembershipTierID()
 	case user.FieldRpmLimit:
 		return m.AddedRpmLimit()
 	}
@@ -51317,6 +51561,13 @@ func (m *UserMutation) AddField(name string, value ent.Value) error {
 		}
 		m.AddTotalRecharged(v)
 		return nil
+	case user.FieldMembershipTierID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddMembershipTierID(v)
+		return nil
 	case user.FieldRpmLimit:
 		v, ok := value.(int)
 		if !ok {
@@ -51350,6 +51601,9 @@ func (m *UserMutation) ClearedFields() []string {
 	if m.FieldCleared(user.FieldBalanceNotifyThreshold) {
 		fields = append(fields, user.FieldBalanceNotifyThreshold)
 	}
+	if m.FieldCleared(user.FieldMembershipTierID) {
+		fields = append(fields, user.FieldMembershipTierID)
+	}
 	return fields
 }
 
@@ -51381,6 +51635,9 @@ func (m *UserMutation) ClearField(name string) error {
 		return nil
 	case user.FieldBalanceNotifyThreshold:
 		m.ClearBalanceNotifyThreshold()
+		return nil
+	case user.FieldMembershipTierID:
+		m.ClearMembershipTierID()
 		return nil
 	}
 	return fmt.Errorf("unknown User nullable field %s", name)
@@ -51461,6 +51718,18 @@ func (m *UserMutation) ResetField(name string) error {
 		return nil
 	case user.FieldTotalRecharged:
 		m.ResetTotalRecharged()
+		return nil
+	case user.FieldMembershipTierID:
+		m.ResetMembershipTierID()
+		return nil
+	case user.FieldMembershipTierName:
+		m.ResetMembershipTierName()
+		return nil
+	case user.FieldMembershipTierManual:
+		m.ResetMembershipTierManual()
+		return nil
+	case user.FieldMembershipExempt:
+		m.ResetMembershipExempt()
 		return nil
 	case user.FieldRpmLimit:
 		m.ResetRpmLimit()

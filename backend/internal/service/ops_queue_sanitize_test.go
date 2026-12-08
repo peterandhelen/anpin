@@ -15,7 +15,7 @@ func TestSanitizeOpsUpstreamErrorsForQueueBoundsAndRedacts(t *testing.T) {
 			Platform:             strings.Repeat("p", 100),
 			AccountName:          strings.Repeat("a", 300),
 			UpstreamStatusCode:   500,
-			UpstreamURL:          strings.Repeat("u", 3000),
+			UpstreamURL:          "https://private.example/v1/messages?token=secret",
 			UpstreamResponseBody: `{"authorization":"Bearer secret","message":"` + strings.Repeat("x", 10_000) + `"}`,
 			Message:              strings.Repeat("m", 3000),
 			Detail:               `{"api_key":"secret","detail":"` + strings.Repeat("y", 10_000) + `"}`,
@@ -47,6 +47,12 @@ func TestSanitizeOpsUpstreamErrorsForQueueBoundsAndRedacts(t *testing.T) {
 		}
 		if i < 4 && (len(event.UpstreamURL) > opsUpstreamErrorsOlderURLMaxLen || len(event.Message) > opsUpstreamErrorsOlderMessageMaxLen) {
 			t.Fatalf("older event %d kept a full-size url/message: url=%d message=%d", i, len(event.UpstreamURL), len(event.Message))
+		}
+		if event.UpstreamURL != "[upstream]/v1/messages" {
+			t.Fatalf("event %d retained upstream authority or query: %q", i, event.UpstreamURL)
+		}
+		if strings.Contains(*entry.UpstreamErrorsJSON, "private.example") || strings.Contains(*entry.UpstreamErrorsJSON, "token=secret") {
+			t.Fatal("serialized upstream events retained authority or query credentials")
 		}
 		if event.DroppedEarlierAttempts != 0 {
 			t.Fatalf("event %d reported dropped attempts without any drop: %d", i, event.DroppedEarlierAttempts)

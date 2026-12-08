@@ -69,6 +69,7 @@ type migrationChecksumCompatibilityRule struct {
 	fileChecksum       string
 	acceptedDBChecksum map[string]struct{}
 	acceptedChecksums  map[string]struct{}
+	requireCurrentFile bool
 }
 
 // migrationChecksumCompatibilityRules 仅用于兼容历史上误修改过的迁移文件 checksum。
@@ -95,7 +96,16 @@ var migrationChecksumCompatibilityRules = map[string]migrationChecksumCompatibil
 	// composite is now preserved because it may route to Grok accounts.
 	"220_clear_non_grok_video_generation_config.sql": newMigrationChecksumCompatibilityRule("85e320b9ec64f2d3fcd8cf705b2b4e76a7b49f7a57140c14bff97f32691c818b", "3da48c8fdffe6390325f43d08b8e353e0a365df43d44a78dbbe655d0deb18402"),
 	"219_group_search_price_per_1k.sql":              newMigrationChecksumCompatibilityRule("e86786ebcc3b14206fd2d321380a4e50e80cdadbfcf4962c639255e6a14008db", "df6ffd71b97e30ec2c8fe7b95e15783042dea58c553e32701ee7c42a5619af80"),
-	"218_group_audio_voice_pricing.sql":              newMigrationChecksumCompatibilityRule("40ee9f3a2af0e0a5e99dabc878fd0fe98be1011f26bcfcefcac7197f7081f0e7", "c2a5e5b4ffd6968ad1c10593289fbc11192cdea19fec3ed9bce3a84eff9a8351"),
+	// 231 was locally evolved after it had already been applied to live; accept only the
+	// verified historical checksum while requiring the current file checksum to match.
+	"231_membership_tiers_and_user_fields.sql": newStrictMigrationChecksumCompatibilityRule("d8572e3582dab092ee59e5e6dc4605fc1ffd8ee250898524eefd3ffea20a01bb", "564e4622b16616ca4f813b923e0fda13bc73e53463c1c94e2f96416d64ae664e"),
+	"218_group_audio_voice_pricing.sql":        newMigrationChecksumCompatibilityRule("40ee9f3a2af0e0a5e99dabc878fd0fe98be1011f26bcfcefcac7197f7081f0e7", "c2a5e5b4ffd6968ad1c10593289fbc11192cdea19fec3ed9bce3a84eff9a8351"),
+	// 136 was revised (2eb622f2f "Remove ops retry replay storage") after the old
+	// tokenrouter image had already applied the earlier revision to live. Existing
+	// deployments therefore hold the pre-revision checksum; the schema effect is
+	// identical, so accept only that verified historical checksum while requiring
+	// the current file checksum to match.
+	"136_remove_ops_retry_replay.sql": newStrictMigrationChecksumCompatibilityRule("08d6ff6a5ad1d2d4d16f9cdd4c5259cc7984b7363e46a91e32c12d56c8ec4f90", "b62ebaec73e8c6c5a07dff4b3fdc328c569897d7cd3fe3fce339184cfb24de35"),
 }
 
 // ApplyMigrations 将嵌入的 SQL 迁移文件应用到指定的数据库。
@@ -114,6 +124,11 @@ var migrationChecksumCompatibilityRules = map[string]migrationChecksumCompatibil
 func ApplyMigrations(ctx context.Context, db *sql.DB) error {
 	if db == nil {
 		return errors.New("nil sql db")
+	}
+	// A release candidate must retain every pivoted SQL file. Missing historical
+	// source is a hard failure; it must never bypass ledger verification.
+	if err := validateHistoricalMigrationPivotMode(migrations.FS, true); err != nil {
+		return err
 	}
 	return applyMigrationsFS(ctx, db, migrations.FS)
 }
@@ -164,6 +179,19 @@ func applyMigrationsFS(ctx context.Context, db *sql.DB, fsys fs.FS) error {
 	// 该表记录所有已应用的迁移及其校验和。
 	if _, err := lockConn.ExecContext(ctx, schemaMigrationsTableDDL); err != nil {
 		return fmt.Errorf("create schema_migrations: %w", err)
+	}
+	if err := validateHistoricalMigrationPivotForFS(fsys); err != nil {
+		return err
+	}
+	if _, err := fs.ReadFile(fsys, "154_clean_membership_compat.sql"); err == nil {
+		if err := validateHistoricalOnlyMigrationRows(ctx, lockConn); err != nil {
+			return err
+		}
+	}
+	if _, err := fs.ReadFile(fsys, "154_clean_membership_compat.sql"); err == nil {
+		if err := validateMigrationLedgerRows(ctx, lockConn, fsys); err != nil {
+			return err
+		}
 	}
 
 	// 自动对齐 Atlas 基线（如果检测到 legacy schema_migrations 且缺失 atlas_schema_revisions）。
@@ -483,10 +511,23 @@ func newMigrationChecksumCompatibilityRule(fileChecksum string, acceptedDBChecks
 	}
 }
 
+func newStrictMigrationChecksumCompatibilityRule(fileChecksum string, acceptedDBChecksums ...string) migrationChecksumCompatibilityRule {
+	rule := newMigrationChecksumCompatibilityRule(fileChecksum, acceptedDBChecksums...)
+	rule.requireCurrentFile = true
+	return rule
+}
+
 func isMigrationChecksumCompatible(name, dbChecksum, fileChecksum string) bool {
 	rule, ok := migrationChecksumCompatibilityRules[name]
 	if !ok {
 		return false
+	}
+	if rule.requireCurrentFile {
+		if fileChecksum != rule.fileChecksum {
+			return false
+		}
+		_, dbOK := rule.acceptedDBChecksum[dbChecksum]
+		return dbOK
 	}
 	_, dbOK := rule.acceptedChecksums[dbChecksum]
 	if !dbOK {

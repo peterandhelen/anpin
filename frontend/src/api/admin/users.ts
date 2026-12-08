@@ -218,6 +218,16 @@ export async function toggleStatus(id: number, status: 'active' | 'disabled'): P
 }
 
 /**
+ * Toggle user membership benefits
+ * @param id - User ID
+ * @param enabled - true = membership on (membership_exempt=false); false = membership off
+ * @returns Updated user
+ */
+export async function toggleMembership(id: number, enabled: boolean): Promise<AdminUser> {
+  return update(id, { membership_exempt: !enabled })
+}
+
+/**
  * Get user's API keys
  * @param id - User ID
  * @returns List of user's API keys
@@ -414,6 +424,7 @@ export const usersAPI = {
   updateConcurrency,
   batchUpdateLimits,
   toggleStatus,
+  toggleMembership,
   getUserApiKeys,
   getUserUsageStats,
   getUserBalanceHistory,

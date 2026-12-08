@@ -13,6 +13,7 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -422,7 +423,7 @@ func (e *EasyPay) ConfirmNotification(ctx context.Context, n *payment.PaymentNot
 		return fmt.Errorf("easypay confirm: upstream reports order %s as not paid", n.OrderID)
 	}
 	queriedAmount, err := strconv.ParseFloat(result.money, 64)
-	if err != nil || math.Abs(queriedAmount-n.Amount) > easypayAmountTolerance {
+	if err != nil || queriedAmount <= 0 || math.IsNaN(queriedAmount) || math.IsInf(queriedAmount, 0) || n.Amount <= 0 || math.IsNaN(n.Amount) || math.IsInf(n.Amount, 0) || math.Abs(queriedAmount-n.Amount) > easypayAmountTolerance {
 		return fmt.Errorf("easypay confirm: amount mismatch: notified %v, upstream %q", n.Amount, result.money)
 	}
 	if result.tradeNo != "" {
@@ -461,13 +462,76 @@ func pickEasyPayJSON(top, nested json.RawMessage) json.RawMessage {
 	return nil
 }
 
+// easyPayNotifyStructuralKeys are notification fields whose values can never
+// legitimately contain '&' or '='. Only name and param are free text. Without
+// this rule a forged notification could still hide "&return_url=..." inside
+// the pid value, which sorts right before return_url in the signed string.
+var easyPayNotifyStructuralKeys = []string{
+	"pid", "trade_no", "out_trade_no", "type", "money", "trade_status", "sign", "sign_type",
+}
+
+var easyPayNotifyMoneyPattern = regexp.MustCompile(`^\d+(\.\d+)?$`)
+
+// validateNotifyParams enforces the structural shape of an EasyPay
+// notification. It must pass before the signature is verified.
+func (e *EasyPay) validateNotifyParams(values url.Values) error {
+	keys := make([]string, 0, len(values))
+	for k := range values {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	// easyPayNotifyAllowedParams (defined below) is the single source of truth
+	// for the accepted notify parameter set.
+	for _, k := range keys {
+		if !easyPayNotifyAllowedParams[k] {
+			return fmt.Errorf("unexpected notify parameter %q", k)
+		}
+		if len(values[k]) > 1 {
+			return fmt.Errorf("duplicate notify parameter %q", k)
+		}
+	}
+	if values.Get("sign") == "" {
+		return fmt.Errorf("missing sign")
+	}
+	if wantPID := strings.TrimSpace(e.config["pid"]); wantPID != "" {
+		if strings.TrimSpace(values.Get("pid")) != wantPID {
+			return fmt.Errorf("notify pid does not match configured merchant pid")
+		}
+	}
+	for _, k := range easyPayNotifyStructuralKeys {
+		if strings.ContainsAny(values.Get(k), "&=") {
+			return fmt.Errorf("notify parameter %q contains reserved characters", k)
+		}
+	}
+	if strings.TrimSpace(values.Get("out_trade_no")) == "" {
+		return fmt.Errorf("missing out_trade_no")
+	}
+	if values.Get("trade_status") == tradeStatusSuccess {
+		if strings.TrimSpace(values.Get("trade_no")) == "" {
+			return fmt.Errorf("missing trade_no for successful notification")
+		}
+		money := values.Get("money")
+		if !easyPayNotifyMoneyPattern.MatchString(money) {
+			return fmt.Errorf("invalid money in successful notification")
+		}
+		if amount, err := strconv.ParseFloat(money, 64); err != nil || amount <= 0 {
+			return fmt.Errorf("invalid money in successful notification")
+		}
+	}
+	return nil
+}
+
 func (e *EasyPay) VerifyNotification(_ context.Context, rawBody string, _ map[string]string) (*payment.PaymentNotification, error) {
 	values, err := url.ParseQuery(rawBody)
 	if err != nil {
 		return nil, fmt.Errorf("parse notify: %w", err)
 	}
+	if err := e.validateNotifyParams(values); err != nil {
+		return nil, err
+	}
 	// url.ParseQuery already decodes values — no additional decode needed.
-	params := make(map[string]string)
+	// Duplicate keys were rejected above, so Get is unambiguous.
+	params := make(map[string]string, len(values))
 	for k := range values {
 		if !easyPayNotifyAllowedParams[k] {
 			return nil, fmt.Errorf("unexpected notify param: %s", k)
@@ -482,9 +546,6 @@ func (e *EasyPay) VerifyNotification(_ context.Context, rawBody string, _ map[st
 		params[k] = v
 	}
 	sign := params["sign"]
-	if sign == "" {
-		return nil, fmt.Errorf("missing sign")
-	}
 	if !easyPayVerifySign(params, e.config["pkey"], sign) {
 		return nil, fmt.Errorf("invalid signature")
 	}

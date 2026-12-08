@@ -28,6 +28,25 @@ vi.mock('vue-i18n', async (importOriginal) => {
 })
 
 describe('OpsErrorDetailModal', () => {
+  it('redacts hosts in root diagnostics and correlated upstream event messages', async () => {
+    mocks.getRequestErrorDetail.mockResolvedValue({ id: 1, created_at: '2026-08-19T00:00:00Z', request_id: 'rid-test',
+      status_code: 502, upstream_status_code: 502, message: 'Post https://hidden.example/v1/messages?token=secret failed',
+      error_body: JSON.stringify({ account_id: 12, account_name: 'diagnostic-account', upstream_url: 'https://hidden.example', message: 'https://hidden.example/v1/messages?token=secret failed' }),
+    })
+    mocks.listRequestErrorUpstreamErrors.mockResolvedValue({ items: [{ id: 2, account_id: 12, account_name: 'diagnostic-account',
+      created_at: '2026-08-19T00:00:00Z', message: 'Post https://hidden.example/v1/messages?token=secret failed' }] })
+    const wrapper = shallowMount(OpsErrorDetailModal, {
+      props: { show: true, errorId: 1, errorType: 'request' },
+      global: { stubs: { BaseDialog: { template: '<div><slot /></div>' }, Icon: true } },
+    })
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('hidden.example')
+    expect(wrapper.text()).not.toContain('token=secret')
+    expect(wrapper.text()).not.toContain('upstream_url')
+    expect(wrapper.text()).toContain('[upstream]/v1/messages')
+    expect(wrapper.text()).toContain('diagnostic-account')
+    expect(wrapper.text()).toContain('rid-test')
+  })
   beforeEach(() => {
     mocks.getRequestErrorDetail.mockReset()
     mocks.listRequestErrorUpstreamErrors.mockReset()

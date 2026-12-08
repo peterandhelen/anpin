@@ -29,6 +29,16 @@ function makeDetail(overrides: Partial<OpsErrorDetail>): OpsErrorDetail {
 }
 
 describe('errorDetailResponse', () => {
+  it('sanitizes a non-generic request error_body and preserves diagnostic fields', () => {
+    const result = resolvePrimaryResponseBody(makeDetail({
+      error_body: JSON.stringify({ account_id: 12, account_name: 'diagnostic-account', request_id: 'rid-test', upstream_url: 'https://hidden.example', message: 'Post "https://hidden.example/v1/messages?token=secret": canceled' }),
+    }), 'request')
+    expect(result).not.toContain('hidden.example')
+    expect(result).not.toContain('upstream_url')
+    expect(result).not.toContain('token=secret')
+    expect(JSON.parse(result)).toEqual(expect.objectContaining({ account_id: 12, account_name: 'diagnostic-account', request_id: 'rid-test' }))
+    expect(result).toContain('[upstream]/v1/messages')
+  })
   it('prefers upstream payload for request modal when error_body is generic gateway wrapper', () => {
     const detail = makeDetail({
       error_body: JSON.stringify({
@@ -130,5 +140,33 @@ describe('errorDetailResponse', () => {
       upstream_errors: '',
       upstream_error_message: 'fallback message'
     }))).toBe('fallback message')
+  })
+
+  it('sanitizes a failover event array before any admin modal displays it', () => {
+    const result = resolveUpstreamPayload(makeDetail({
+      upstream_error_detail: '',
+      upstream_errors: JSON.stringify([
+        {
+          kind: 'failover',
+          message: 'Upstream request timed out.',
+          platform: 'openai',
+          proxy_id: null,
+          account_id: 1750,
+          at_unix_ms: 1789696568334,
+          proxy_name: 'direct/no_proxy',
+          account_name: '02生图',
+          upstream_url: 'http://198.51.100.58:10058/v1/images/generations',
+          upstream_status_code: 502
+        }
+      ]),
+      upstream_error_message: ''
+    }))
+
+    expect(result).not.toContain('198.51.100.58')
+    expect(result).not.toContain('10058')
+    expect(result).not.toContain('upstream_url')
+    expect(result).toContain('Upstream request timed out.')
+    expect(result).toContain('02生图')
+    expect(result).toContain('"upstream_status_code":502')
   })
 })

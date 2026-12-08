@@ -583,6 +583,7 @@ export default {
         usageAntigravity: '用量 (Antigravity)',
         concurrency: '并发数',
         status: '状态',
+        membership: '会员',
         lastActive: '最后活跃时间',
         lastUsed: '最后使用时间',
         created: '创建时间',
@@ -624,6 +625,12 @@ export default {
       failedToUpdate: '更新用户失败',
       failedToDelete: '删除用户失败',
       failedToToggle: '更新用户状态失败',
+      membershipOn: '已开启',
+      membershipOff: '已关闭',
+      membershipDisabledTag: '会员已关闭',
+      membershipNormalTier: '普通用户',
+      membershipToggleSuccess: '会员权限已更新',
+      membershipToggleFailed: '会员权限更新失败',
       failedToLoadApiKeys: '加载用户 API 密钥失败',
       deleteConfirm: "确定要删除用户 '{email}' 吗？此操作无法撤销。",
       roles: {
@@ -650,7 +657,10 @@ export default {
         concurrencyPlaceholder: '0 表示不限制',
         concurrencyHint: '该用户的最大并发请求数，0 = 不限制',
         rpmLimitPlaceholder: '0 表示不限制',
-        rpmLimitHint: '该用户每分钟最大请求数，0 = 不限制；仅在所用分组未设置 rpm_limit 时作为兜底生效'
+        rpmLimitHint: '该用户每分钟最大请求数，0 = 不限制；仅在所用分组未设置 rpm_limit 时作为兜底生效',
+        membershipEnabled: '会员权限',
+        membershipEnabledHint: '关闭后该用户不享受会员服务（会员充值加赠、会员等级自动升级）',
+        membershipTier: '当前会员等级'
       },
       adjustBalance: '调整余额',
       adjustConcurrency: '调整并发数',

@@ -88,3 +88,72 @@ describe('UserEditModal concurrency', () => {
     expect(update).not.toHaveBeenCalled()
   })
 })
+
+describe('UserEditModal membership toggle', () => {
+  const mountWithUser = (overrides: Record<string, unknown> = {}) => mount(UserEditModal, {
+    props: {
+      show: true,
+      user: { id: 7, email: 'user@example.test', username: 'user', notes: '', role: 'user', concurrency: 1, rpm_limit: 0, ...overrides } as never
+    },
+    global: {
+      stubs: {
+        BaseDialog: {
+          props: ['show', 'title'],
+          template: '<div v-if="show"><slot /><slot name="footer" /></div>'
+        },
+        Select: true,
+        Icon: true,
+        UserAttributeForm: true,
+        TotpStepUpDialog: true
+      }
+    }
+  })
+
+  beforeEach(() => {
+    update.mockReset()
+    updateUserAttributeValues.mockReset()
+    showSuccess.mockReset()
+    showError.mockReset()
+    update.mockResolvedValue({})
+  })
+
+  it('defaults to enabled when membership_exempt is missing and submits membership_exempt: false', async () => {
+    const wrapper = mountWithUser()
+
+    expect(wrapper.get('[data-test="membership-toggle"]').attributes('aria-checked')).toBe('true')
+    expect(wrapper.text()).toContain('admin.users.form.membershipEnabledHint')
+
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(update).toHaveBeenCalledWith(7, expect.objectContaining({ membership_exempt: false }))
+  })
+
+  it('reflects an exempt user as disabled', () => {
+    const wrapper = mountWithUser({ membership_exempt: true })
+
+    expect(wrapper.get('[data-test="membership-toggle"]').attributes('aria-checked')).toBe('false')
+  })
+
+  it('submits membership_exempt: true after switching membership off', async () => {
+    const wrapper = mountWithUser({ membership_exempt: false })
+
+    await wrapper.get('[data-test="membership-toggle"]').trigger('click')
+    expect(wrapper.get('[data-test="membership-toggle"]').attributes('aria-checked')).toBe('false')
+
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(showError).not.toHaveBeenCalled()
+    expect(update).toHaveBeenCalledWith(7, expect.objectContaining({ membership_exempt: true }))
+    expect(wrapper.emitted('success')).toBeTruthy()
+  })
+
+  it('shows the current tier and total recharged read-only when provided', () => {
+    const wrapper = mountWithUser({ membership_tier_name: '', total_recharged: 12.5 })
+
+    const info = wrapper.get('[data-test="membership-info"]').text()
+    expect(info).toContain('admin.users.membershipNormalTier')
+    expect(info).toContain('¥12.50')
+  })
+})

@@ -201,7 +201,7 @@
               </div>
             </div>
 
-            <div v-if="ev.message" class="mt-3 break-words text-sm font-medium text-gray-900 dark:text-white">{{ ev.message }}</div>
+            <div v-if="ev.message" class="mt-3 break-words text-sm font-medium text-gray-900 dark:text-white">{{ sanitizeUpstreamDisplayText(ev.message) }}</div>
 
             <pre
               v-if="expandedUpstreamDetailIds.has(ev.id)"
@@ -233,6 +233,7 @@ import { useAppStore } from '@/stores'
 import { opsAPI, type OpsErrorDetail } from '@/api/admin/ops'
 import { formatDateTime } from '@/utils/format'
 import { resolveUpstreamPayload } from '../utils/errorDetailResponse'
+import { sanitizeUpstreamDisplayText } from '@/utils/upstreamRedaction'
 
 interface Props {
   show: boolean
@@ -288,7 +289,7 @@ const diagnosticPayloadSections = computed(() => {
 function meaningfulPayload(candidate: unknown): string {
   const value = String(candidate || '').trim()
   if (!value || value === '[]' || value === '{}' || value.toLowerCase() === 'null') return ''
-  return value
+  return sanitizeUpstreamDisplayText(value)
 }
 
 function diagnosticPayloadLabel(key: DiagnosticPayloadKey): string {
@@ -344,7 +345,7 @@ const expandedUpstreamDetailIds = ref(new Set<number>())
 function getUpstreamResponsePreview(ev: OpsErrorDetail): string {
   const upstreamPayload = resolveUpstreamPayload(ev)
   if (upstreamPayload) return upstreamPayload
-  return String(ev.error_body || '').trim()
+  return sanitizeUpstreamDisplayText(String(ev.error_body || '').trim())
 }
 
 function toggleUpstreamDetail(id: number) {

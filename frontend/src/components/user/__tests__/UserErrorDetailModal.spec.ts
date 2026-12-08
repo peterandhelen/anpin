@@ -26,6 +26,19 @@ async function open() {
 }
 
 describe('user error detail requests', () => {
+  it('redacts historical upstream hosts from both message and response body', async () => {
+    getDetail.mockResolvedValueOnce({ ...detail('gpt-test'),
+      message: 'Post "https://hidden.example/v1/messages?secret=key": context canceled',
+      error_body: JSON.stringify({ account_id: 12, request_id: 'rid-test', upstream_url: 'https://hidden.example', message: 'https://hidden.example/v1/messages?secret=key failed' }),
+    })
+    const wrapper = await open(); await flushPromises()
+    expect(wrapper.text()).not.toContain('hidden.example')
+    expect(wrapper.text()).not.toContain('secret=key')
+    expect(wrapper.text()).not.toContain('upstream_url')
+    expect(wrapper.text()).toContain('[upstream]/v1/messages')
+    expect(wrapper.text()).toContain('rid-test')
+    expect(wrapper.text()).toContain('account_id')
+  })
   it('keeps the newer detail when an earlier request finishes last', async () => {
     const old = deferred(); const current = deferred()
     getDetail.mockReturnValueOnce(old.promise).mockReturnValueOnce(current.promise)

@@ -555,13 +555,35 @@ function getRingOffset(ring: RingItem): number {
   return CIRCUMFERENCE - (Math.min(ring.pct, 100) / 100) * CIRCUMFERENCE
 }
 
+let disposed = false
+let animationGeneration = 0
+let animationFrame: number | null = null
+let animationDelay: ReturnType<typeof setTimeout> | null = null
+
+function cancelRingAnimation() {
+  animationGeneration++
+  if (animationFrame !== null) cancelAnimationFrame(animationFrame)
+  if (animationDelay !== null) clearTimeout(animationDelay)
+  animationFrame = null
+  animationDelay = null
+}
+
 function triggerRingAnimation(items: RingItem[]) {
+  cancelRingAnimation()
+  if (disposed) return
+  const generation = animationGeneration
+  const isCurrent = () => !disposed && generation === animationGeneration
   ringAnimated.value = false
   displayPcts.value = items.map(() => 0)
 
   nextTick(() => {
-    requestAnimationFrame(() => {
-      setTimeout(() => {
+    if (!isCurrent()) return
+    animationFrame = requestAnimationFrame(() => {
+      animationFrame = null
+      if (!isCurrent()) return
+      animationDelay = setTimeout(() => {
+        animationDelay = null
+        if (!isCurrent()) return
         ringAnimated.value = true
 
         // Animate percentage numbers
@@ -570,13 +592,15 @@ function triggerRingAnimation(items: RingItem[]) {
         const targets = items.map(item => item.isBalance ? 0 : item.pct)
 
         function tick() {
+          animationFrame = null
+          if (!isCurrent()) return
           const elapsed = performance.now() - startTime
           const p = Math.min(elapsed / duration, 1)
           const ease = 1 - Math.pow(1 - p, 3)
           displayPcts.value = targets.map(target => Math.round(ease * target))
-          if (p < 1) requestAnimationFrame(tick)
+          if (p < 1) animationFrame = requestAnimationFrame(tick)
         }
-        requestAnimationFrame(tick)
+        animationFrame = requestAnimationFrame(tick)
       }, 50)
     })
   })
@@ -883,12 +907,14 @@ async function queryKey() {
   }
 
   isQuerying.value = true
+  cancelRingAnimation()
   showResults.value = true
   showLoading.value = true
   resultData.value = null
 
   try {
     const data = await fetchUsage(key)
+    if (disposed) return
     resultData.value = data
     showLoading.value = false
     showDatePicker.value = true
@@ -900,11 +926,12 @@ async function queryKey() {
 
     appStore.showSuccess(t('keyUsage.querySuccess'))
   } catch (err) {
+    if (disposed) return
     showResults.value = false
     showLoading.value = false
     appStore.showError((err as Error).message || t('keyUsage.queryFailedRetry'))
   } finally {
-    isQuerying.value = false
+    if (!disposed) isQuerying.value = false
   }
 }
 
@@ -939,6 +966,8 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  disposed = true
+  cancelRingAnimation()
   if (resetTimer) clearInterval(resetTimer)
 })
 </script>

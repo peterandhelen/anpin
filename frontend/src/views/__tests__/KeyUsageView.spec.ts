@@ -117,6 +117,7 @@ describe('KeyUsageView daily detail', () => {
       value: vi.fn().mockReturnValue({ matches: false }),
     })
     vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => window.setTimeout(() => cb(0), 0))
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => window.clearTimeout(id))
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({
@@ -214,6 +215,42 @@ describe('KeyUsageView daily detail', () => {
     wrapper.unmount()
   })
 
+  it.each([0, 1, 51, 100])('cancels scheduled animation work when unmounted at %ims', async (elapsed) => {
+    vi.useFakeTimers()
+    const raf = vi.fn((cb: FrameRequestCallback) => window.setTimeout(() => cb(performance.now()), 16))
+    vi.stubGlobal('requestAnimationFrame', raf)
+    const wrapper = mount(KeyUsageView, {
+      global: { stubs: { RouterLink: true, LocaleSwitcher: true, Icon: true } },
+    })
+    await wrapper.find('input').setValue('sk-test-key')
+    await wrapper.find('input').trigger('keydown.enter')
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(elapsed)
+    wrapper.unmount()
+    const callsAtUnmount = raf.mock.calls.length
+    expect(vi.getTimerCount()).toBe(0)
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(raf).toHaveBeenCalledTimes(callsAtUnmount)
+  })
+
+  it('ignores a usage response that arrives after unmount', async () => {
+    let resolveResponse!: (value: Response) => void
+    vi.mocked(fetch).mockReturnValueOnce(new Promise(resolve => { resolveResponse = resolve }) as Promise<Response>)
+    const raf = vi.fn()
+    vi.stubGlobal('requestAnimationFrame', raf)
+    const wrapper = mount(KeyUsageView, {
+      global: { stubs: { RouterLink: true, LocaleSwitcher: true, Icon: true } },
+    })
+    await wrapper.find('input').setValue('sk-test-key')
+    await wrapper.find('input').trigger('keydown.enter')
+    wrapper.unmount()
+    resolveResponse({ ok: true, json: async () => ({ mode: 'wallet', balance: 5 }) } as Response)
+    await flushPromises()
+    expect(raf).not.toHaveBeenCalled()
+    expect(showSuccess).not.toHaveBeenCalled()
+    expect(showError).not.toHaveBeenCalled()
+  })
+
   it('queries the current local calendar date near midnight', async () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date(2026, 6, 13, 0, 30))
@@ -248,6 +285,7 @@ describe('KeyUsageView subscription feature flag', () => {
       value: vi.fn().mockReturnValue({ matches: false }),
     })
     vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => window.setTimeout(() => cb(0), 0))
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => window.clearTimeout(id))
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({

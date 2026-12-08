@@ -74,6 +74,10 @@ func UserFromServiceAdmin(u *service.User) *AdminUser {
 		LastUsedAt:           u.LastUsedAt,
 		GroupRates:           u.GroupRates,
 		RestrictPublicGroups: u.RestrictPublicGroups,
+		MembershipExempt:     u.MembershipExempt,
+		MembershipTierID:     u.MembershipTierID,
+		MembershipTierName:   u.MembershipTierName,
+		MembershipTierManual: u.MembershipTierManual,
 	}
 }
 

@@ -2277,8 +2277,20 @@ func init() {
 	userDescTotalRecharged := userFields[20].Descriptor()
 	// user.DefaultTotalRecharged holds the default value on creation for the total_recharged field.
 	user.DefaultTotalRecharged = userDescTotalRecharged.Default.(float64)
+	// userDescMembershipTierName is the schema descriptor for membership_tier_name field.
+	userDescMembershipTierName := userFields[22].Descriptor()
+	// user.DefaultMembershipTierName holds the default value on creation for the membership_tier_name field.
+	user.DefaultMembershipTierName = userDescMembershipTierName.Default.(string)
+	// userDescMembershipTierManual is the schema descriptor for membership_tier_manual field.
+	userDescMembershipTierManual := userFields[23].Descriptor()
+	// user.DefaultMembershipTierManual holds the default value on creation for the membership_tier_manual field.
+	user.DefaultMembershipTierManual = userDescMembershipTierManual.Default.(bool)
+	// userDescMembershipExempt is the schema descriptor for membership_exempt field.
+	userDescMembershipExempt := userFields[24].Descriptor()
+	// user.DefaultMembershipExempt holds the default value on creation for the membership_exempt field.
+	user.DefaultMembershipExempt = userDescMembershipExempt.Default.(bool)
 	// userDescRpmLimit is the schema descriptor for rpm_limit field.
-	userDescRpmLimit := userFields[21].Descriptor()
+	userDescRpmLimit := userFields[25].Descriptor()
 	// user.DefaultRpmLimit holds the default value on creation for the rpm_limit field.
 	user.DefaultRpmLimit = userDescRpmLimit.Default.(int)
 	userallowedgroupFields := schema.UserAllowedGroup{}.Fields()

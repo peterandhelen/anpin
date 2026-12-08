@@ -1,10 +1,27 @@
 package repository
 
 import (
+	"crypto/sha256"
+	"fmt"
+	"strings"
 	"testing"
 
+	"github.com/Wei-Shaw/sub2api/migrations"
 	"github.com/stretchr/testify/require"
 )
+
+func TestMembership231HistoricalChecksumMatchesEmbeddedFile(t *testing.T) {
+	const name = "231_membership_tiers_and_user_fields.sql"
+	data, err := migrations.FS.ReadFile(name)
+	require.NoError(t, err)
+	current := fmt.Sprintf("%x", sha256.Sum256([]byte(strings.TrimSpace(string(data)))))
+	require.Equal(t, "d8572e3582dab092ee59e5e6dc4605fc1ffd8ee250898524eefd3ffea20a01bb", current)
+	require.True(t, isMigrationChecksumCompatible(name,
+		"564e4622b16616ca4f813b923e0fda13bc73e53463c1c94e2f96416d64ae664e", current))
+	require.False(t, isMigrationChecksumCompatible(name, strings.Repeat("f", 64), current))
+	require.False(t, isMigrationChecksumCompatible(name,
+		current, "564e4622b16616ca4f813b923e0fda13bc73e53463c1c94e2f96416d64ae664e"))
+}
 
 func TestIsMigrationChecksumCompatible(t *testing.T) {
 	t.Run("054历史checksum可兼容", func(t *testing.T) {

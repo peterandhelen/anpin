@@ -425,6 +425,75 @@ func (_u *UserUpdate) AddTotalRecharged(v float64) *UserUpdate {
 	return _u
 }
 
+// SetMembershipTierID sets the "membership_tier_id" field.
+func (_u *UserUpdate) SetMembershipTierID(v int64) *UserUpdate {
+	_u.mutation.ResetMembershipTierID()
+	_u.mutation.SetMembershipTierID(v)
+	return _u
+}
+
+// SetNillableMembershipTierID sets the "membership_tier_id" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableMembershipTierID(v *int64) *UserUpdate {
+	if v != nil {
+		_u.SetMembershipTierID(*v)
+	}
+	return _u
+}
+
+// AddMembershipTierID adds value to the "membership_tier_id" field.
+func (_u *UserUpdate) AddMembershipTierID(v int64) *UserUpdate {
+	_u.mutation.AddMembershipTierID(v)
+	return _u
+}
+
+// ClearMembershipTierID clears the value of the "membership_tier_id" field.
+func (_u *UserUpdate) ClearMembershipTierID() *UserUpdate {
+	_u.mutation.ClearMembershipTierID()
+	return _u
+}
+
+// SetMembershipTierName sets the "membership_tier_name" field.
+func (_u *UserUpdate) SetMembershipTierName(v string) *UserUpdate {
+	_u.mutation.SetMembershipTierName(v)
+	return _u
+}
+
+// SetNillableMembershipTierName sets the "membership_tier_name" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableMembershipTierName(v *string) *UserUpdate {
+	if v != nil {
+		_u.SetMembershipTierName(*v)
+	}
+	return _u
+}
+
+// SetMembershipTierManual sets the "membership_tier_manual" field.
+func (_u *UserUpdate) SetMembershipTierManual(v bool) *UserUpdate {
+	_u.mutation.SetMembershipTierManual(v)
+	return _u
+}
+
+// SetNillableMembershipTierManual sets the "membership_tier_manual" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableMembershipTierManual(v *bool) *UserUpdate {
+	if v != nil {
+		_u.SetMembershipTierManual(*v)
+	}
+	return _u
+}
+
+// SetMembershipExempt sets the "membership_exempt" field.
+func (_u *UserUpdate) SetMembershipExempt(v bool) *UserUpdate {
+	_u.mutation.SetMembershipExempt(v)
+	return _u
+}
+
+// SetNillableMembershipExempt sets the "membership_exempt" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableMembershipExempt(v *bool) *UserUpdate {
+	if v != nil {
+		_u.SetMembershipExempt(*v)
+	}
+	return _u
+}
+
 // SetRpmLimit sets the "rpm_limit" field.
 func (_u *UserUpdate) SetRpmLimit(v int) *UserUpdate {
 	_u.mutation.ResetRpmLimit()
@@ -1109,6 +1178,24 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AddedTotalRecharged(); ok {
 		_spec.AddField(user.FieldTotalRecharged, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.MembershipTierID(); ok {
+		_spec.SetField(user.FieldMembershipTierID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedMembershipTierID(); ok {
+		_spec.AddField(user.FieldMembershipTierID, field.TypeInt64, value)
+	}
+	if _u.mutation.MembershipTierIDCleared() {
+		_spec.ClearField(user.FieldMembershipTierID, field.TypeInt64)
+	}
+	if value, ok := _u.mutation.MembershipTierName(); ok {
+		_spec.SetField(user.FieldMembershipTierName, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.MembershipTierManual(); ok {
+		_spec.SetField(user.FieldMembershipTierManual, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.MembershipExempt(); ok {
+		_spec.SetField(user.FieldMembershipExempt, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.RpmLimit(); ok {
 		_spec.SetField(user.FieldRpmLimit, field.TypeInt, value)
@@ -2118,6 +2205,75 @@ func (_u *UserUpdateOne) AddTotalRecharged(v float64) *UserUpdateOne {
 	return _u
 }
 
+// SetMembershipTierID sets the "membership_tier_id" field.
+func (_u *UserUpdateOne) SetMembershipTierID(v int64) *UserUpdateOne {
+	_u.mutation.ResetMembershipTierID()
+	_u.mutation.SetMembershipTierID(v)
+	return _u
+}
+
+// SetNillableMembershipTierID sets the "membership_tier_id" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableMembershipTierID(v *int64) *UserUpdateOne {
+	if v != nil {
+		_u.SetMembershipTierID(*v)
+	}
+	return _u
+}
+
+// AddMembershipTierID adds value to the "membership_tier_id" field.
+func (_u *UserUpdateOne) AddMembershipTierID(v int64) *UserUpdateOne {
+	_u.mutation.AddMembershipTierID(v)
+	return _u
+}
+
+// ClearMembershipTierID clears the value of the "membership_tier_id" field.
+func (_u *UserUpdateOne) ClearMembershipTierID() *UserUpdateOne {
+	_u.mutation.ClearMembershipTierID()
+	return _u
+}
+
+// SetMembershipTierName sets the "membership_tier_name" field.
+func (_u *UserUpdateOne) SetMembershipTierName(v string) *UserUpdateOne {
+	_u.mutation.SetMembershipTierName(v)
+	return _u
+}
+
+// SetNillableMembershipTierName sets the "membership_tier_name" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableMembershipTierName(v *string) *UserUpdateOne {
+	if v != nil {
+		_u.SetMembershipTierName(*v)
+	}
+	return _u
+}
+
+// SetMembershipTierManual sets the "membership_tier_manual" field.
+func (_u *UserUpdateOne) SetMembershipTierManual(v bool) *UserUpdateOne {
+	_u.mutation.SetMembershipTierManual(v)
+	return _u
+}
+
+// SetNillableMembershipTierManual sets the "membership_tier_manual" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableMembershipTierManual(v *bool) *UserUpdateOne {
+	if v != nil {
+		_u.SetMembershipTierManual(*v)
+	}
+	return _u
+}
+
+// SetMembershipExempt sets the "membership_exempt" field.
+func (_u *UserUpdateOne) SetMembershipExempt(v bool) *UserUpdateOne {
+	_u.mutation.SetMembershipExempt(v)
+	return _u
+}
+
+// SetNillableMembershipExempt sets the "membership_exempt" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableMembershipExempt(v *bool) *UserUpdateOne {
+	if v != nil {
+		_u.SetMembershipExempt(*v)
+	}
+	return _u
+}
+
 // SetRpmLimit sets the "rpm_limit" field.
 func (_u *UserUpdateOne) SetRpmLimit(v int) *UserUpdateOne {
 	_u.mutation.ResetRpmLimit()
@@ -2832,6 +2988,24 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 	}
 	if value, ok := _u.mutation.AddedTotalRecharged(); ok {
 		_spec.AddField(user.FieldTotalRecharged, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.MembershipTierID(); ok {
+		_spec.SetField(user.FieldMembershipTierID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedMembershipTierID(); ok {
+		_spec.AddField(user.FieldMembershipTierID, field.TypeInt64, value)
+	}
+	if _u.mutation.MembershipTierIDCleared() {
+		_spec.ClearField(user.FieldMembershipTierID, field.TypeInt64)
+	}
+	if value, ok := _u.mutation.MembershipTierName(); ok {
+		_spec.SetField(user.FieldMembershipTierName, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.MembershipTierManual(); ok {
+		_spec.SetField(user.FieldMembershipTierManual, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.MembershipExempt(); ok {
+		_spec.SetField(user.FieldMembershipExempt, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.RpmLimit(); ok {
 		_spec.SetField(user.FieldRpmLimit, field.TypeInt, value)

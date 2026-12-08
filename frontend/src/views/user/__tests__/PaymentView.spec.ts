@@ -4,6 +4,7 @@ import PaymentView from '../PaymentView.vue'
 import { PAYMENT_RECOVERY_STORAGE_KEY } from '@/components/payment/paymentFlow'
 import { formatPaymentAmount } from '@/components/payment/currency'
 import AmountInput from '@/components/payment/AmountInput.vue'
+import MembershipProgress from '@/components/payment/MembershipProgress.vue'
 import SubscriptionPlanCard from '@/components/payment/SubscriptionPlanCard.vue'
 import en from '@/i18n/locales/en'
 import zh from '@/i18n/locales/zh'
@@ -24,6 +25,12 @@ const showError = vi.hoisted(() => vi.fn())
 const showInfo = vi.hoisted(() => vi.fn())
 const showWarning = vi.hoisted(() => vi.fn())
 const getCheckoutInfo = vi.hoisted(() => vi.fn())
+const getMyMembershipInfo = vi.hoisted(() => vi.fn().mockResolvedValue(null))
+vi.mock('@/api/membership', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/api/membership')>(),
+  getMyMembershipInfo,
+}))
+beforeEach(() => { getMyMembershipInfo.mockReset().mockResolvedValue(null) })
 const bridgeInvoke = vi.hoisted(() => vi.fn())
 const translate = vi.hoisted(() => vi.fn((key: string) => key))
 // Public settings live in a reactive holder so tests can flip feature flags after mount
@@ -295,6 +302,44 @@ async function mountSubscriptionPlanList(planCount: number) {
   await flushPromises()
   return wrapper
 }
+
+describe('PaymentView membership preview', () => {
+  async function mountRecharge() {
+    routeState.query = {}
+    window.localStorage.clear()
+    getCheckoutInfo.mockResolvedValue(checkoutInfoFixture({ balance_recharge_multiplier: 2 }))
+    const wrapper = shallowMount(PaymentView, {
+      global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, Teleport: true } },
+    })
+    await flushPromises()
+    wrapper.findComponent(AmountInput).vm.$emit('update:modelValue', 100)
+    await flushPromises()
+    return wrapper
+  }
+
+  it('uses the membership multiplier instead of multiplying it by the global rate', async () => {
+    const info = { total_recharged: 800, current_tier: { id: 2, recharge_multiplier: 1.02 } }
+    getMyMembershipInfo.mockResolvedValue(info)
+    const wrapper = await mountRecharge()
+    expect(wrapper.findComponent(AmountInput).props('multiplier')).toBe(1.02)
+    expect(wrapper.findComponent(MembershipProgress).props('membershipInfo')).toEqual(info)
+    expect(wrapper.get('[data-testid="recharge-credited-row"]').text()).toContain('$102.00')
+    const upgraded = { total_recharged: 1000, current_tier: { id: 3, recharge_multiplier: 1.03 } }
+    getMyMembershipInfo.mockResolvedValue(upgraded)
+    wrapper.findComponent(MembershipProgress).vm.$emit('retry')
+    await flushPromises()
+    expect(wrapper.findComponent(MembershipProgress).props('membershipInfo')).toEqual(upgraded)
+    expect(wrapper.findComponent(AmountInput).props('multiplier')).toBe(1.03)
+    wrapper.unmount()
+  })
+
+  it.each([{ membership_exempt: true }, { membership_enabled: false }])('uses the global rate when membership is disabled: %j', async (disabled) => {
+    getMyMembershipInfo.mockResolvedValue({ ...disabled, total_recharged: 800, current_tier: { recharge_multiplier: 1.02 } })
+    const wrapper = await mountRecharge()
+    expect(wrapper.findComponent(AmountInput).props('multiplier')).toBe(2)
+    wrapper.unmount()
+  })
+})
 
 describe('PaymentView help text', () => {
   beforeEach(() => {
@@ -608,6 +653,8 @@ describe('PaymentView WeChat JSAPI flow', () => {
   })
 
   it('resets payment state and redirects to /payment/result after JSAPI reports success', async () => {
+    getMyMembershipInfo.mockResolvedValueOnce({ total_recharged: 800, current_tier: { id: 2, recharge_multiplier: 1.02 } })
+      .mockResolvedValueOnce({ total_recharged: 1000, current_tier: { id: 3, recharge_multiplier: 1.03 } })
     createOrder.mockResolvedValue(jsapiOrderFixture('resume-token-123'))
     bridgeInvoke.mockImplementation((_action, _payload, callback) => {
       callback({ err_msg: 'get_brand_wcpay_request:ok' })
@@ -633,6 +680,8 @@ describe('PaymentView WeChat JSAPI flow', () => {
         resume_token: 'resume-token-123',
       },
     })
+    expect(getMyMembershipInfo).toHaveBeenCalledTimes(2)
+    expect(refreshUser).toHaveBeenCalled()
     expect(window.localStorage.getItem(PAYMENT_RECOVERY_STORAGE_KEY)).toBeNull()
   })
 

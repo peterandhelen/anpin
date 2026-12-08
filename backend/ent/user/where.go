@@ -175,6 +175,26 @@ func TotalRecharged(v float64) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldTotalRecharged, v))
 }
 
+// MembershipTierID applies equality check predicate on the "membership_tier_id" field. It's identical to MembershipTierIDEQ.
+func MembershipTierID(v int64) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldMembershipTierID, v))
+}
+
+// MembershipTierName applies equality check predicate on the "membership_tier_name" field. It's identical to MembershipTierNameEQ.
+func MembershipTierName(v string) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldMembershipTierName, v))
+}
+
+// MembershipTierManual applies equality check predicate on the "membership_tier_manual" field. It's identical to MembershipTierManualEQ.
+func MembershipTierManual(v bool) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldMembershipTierManual, v))
+}
+
+// MembershipExempt applies equality check predicate on the "membership_exempt" field. It's identical to MembershipExemptEQ.
+func MembershipExempt(v bool) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldMembershipExempt, v))
+}
+
 // RpmLimit applies equality check predicate on the "rpm_limit" field. It's identical to RpmLimitEQ.
 func RpmLimit(v int) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldRpmLimit, v))
@@ -1358,6 +1378,141 @@ func TotalRechargedLT(v float64) predicate.User {
 // TotalRechargedLTE applies the LTE predicate on the "total_recharged" field.
 func TotalRechargedLTE(v float64) predicate.User {
 	return predicate.User(sql.FieldLTE(FieldTotalRecharged, v))
+}
+
+// MembershipTierIDEQ applies the EQ predicate on the "membership_tier_id" field.
+func MembershipTierIDEQ(v int64) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldMembershipTierID, v))
+}
+
+// MembershipTierIDNEQ applies the NEQ predicate on the "membership_tier_id" field.
+func MembershipTierIDNEQ(v int64) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldMembershipTierID, v))
+}
+
+// MembershipTierIDIn applies the In predicate on the "membership_tier_id" field.
+func MembershipTierIDIn(vs ...int64) predicate.User {
+	return predicate.User(sql.FieldIn(FieldMembershipTierID, vs...))
+}
+
+// MembershipTierIDNotIn applies the NotIn predicate on the "membership_tier_id" field.
+func MembershipTierIDNotIn(vs ...int64) predicate.User {
+	return predicate.User(sql.FieldNotIn(FieldMembershipTierID, vs...))
+}
+
+// MembershipTierIDGT applies the GT predicate on the "membership_tier_id" field.
+func MembershipTierIDGT(v int64) predicate.User {
+	return predicate.User(sql.FieldGT(FieldMembershipTierID, v))
+}
+
+// MembershipTierIDGTE applies the GTE predicate on the "membership_tier_id" field.
+func MembershipTierIDGTE(v int64) predicate.User {
+	return predicate.User(sql.FieldGTE(FieldMembershipTierID, v))
+}
+
+// MembershipTierIDLT applies the LT predicate on the "membership_tier_id" field.
+func MembershipTierIDLT(v int64) predicate.User {
+	return predicate.User(sql.FieldLT(FieldMembershipTierID, v))
+}
+
+// MembershipTierIDLTE applies the LTE predicate on the "membership_tier_id" field.
+func MembershipTierIDLTE(v int64) predicate.User {
+	return predicate.User(sql.FieldLTE(FieldMembershipTierID, v))
+}
+
+// MembershipTierIDIsNil applies the IsNil predicate on the "membership_tier_id" field.
+func MembershipTierIDIsNil() predicate.User {
+	return predicate.User(sql.FieldIsNull(FieldMembershipTierID))
+}
+
+// MembershipTierIDNotNil applies the NotNil predicate on the "membership_tier_id" field.
+func MembershipTierIDNotNil() predicate.User {
+	return predicate.User(sql.FieldNotNull(FieldMembershipTierID))
+}
+
+// MembershipTierNameEQ applies the EQ predicate on the "membership_tier_name" field.
+func MembershipTierNameEQ(v string) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldMembershipTierName, v))
+}
+
+// MembershipTierNameNEQ applies the NEQ predicate on the "membership_tier_name" field.
+func MembershipTierNameNEQ(v string) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldMembershipTierName, v))
+}
+
+// MembershipTierNameIn applies the In predicate on the "membership_tier_name" field.
+func MembershipTierNameIn(vs ...string) predicate.User {
+	return predicate.User(sql.FieldIn(FieldMembershipTierName, vs...))
+}
+
+// MembershipTierNameNotIn applies the NotIn predicate on the "membership_tier_name" field.
+func MembershipTierNameNotIn(vs ...string) predicate.User {
+	return predicate.User(sql.FieldNotIn(FieldMembershipTierName, vs...))
+}
+
+// MembershipTierNameGT applies the GT predicate on the "membership_tier_name" field.
+func MembershipTierNameGT(v string) predicate.User {
+	return predicate.User(sql.FieldGT(FieldMembershipTierName, v))
+}
+
+// MembershipTierNameGTE applies the GTE predicate on the "membership_tier_name" field.
+func MembershipTierNameGTE(v string) predicate.User {
+	return predicate.User(sql.FieldGTE(FieldMembershipTierName, v))
+}
+
+// MembershipTierNameLT applies the LT predicate on the "membership_tier_name" field.
+func MembershipTierNameLT(v string) predicate.User {
+	return predicate.User(sql.FieldLT(FieldMembershipTierName, v))
+}
+
+// MembershipTierNameLTE applies the LTE predicate on the "membership_tier_name" field.
+func MembershipTierNameLTE(v string) predicate.User {
+	return predicate.User(sql.FieldLTE(FieldMembershipTierName, v))
+}
+
+// MembershipTierNameContains applies the Contains predicate on the "membership_tier_name" field.
+func MembershipTierNameContains(v string) predicate.User {
+	return predicate.User(sql.FieldContains(FieldMembershipTierName, v))
+}
+
+// MembershipTierNameHasPrefix applies the HasPrefix predicate on the "membership_tier_name" field.
+func MembershipTierNameHasPrefix(v string) predicate.User {
+	return predicate.User(sql.FieldHasPrefix(FieldMembershipTierName, v))
+}
+
+// MembershipTierNameHasSuffix applies the HasSuffix predicate on the "membership_tier_name" field.
+func MembershipTierNameHasSuffix(v string) predicate.User {
+	return predicate.User(sql.FieldHasSuffix(FieldMembershipTierName, v))
+}
+
+// MembershipTierNameEqualFold applies the EqualFold predicate on the "membership_tier_name" field.
+func MembershipTierNameEqualFold(v string) predicate.User {
+	return predicate.User(sql.FieldEqualFold(FieldMembershipTierName, v))
+}
+
+// MembershipTierNameContainsFold applies the ContainsFold predicate on the "membership_tier_name" field.
+func MembershipTierNameContainsFold(v string) predicate.User {
+	return predicate.User(sql.FieldContainsFold(FieldMembershipTierName, v))
+}
+
+// MembershipTierManualEQ applies the EQ predicate on the "membership_tier_manual" field.
+func MembershipTierManualEQ(v bool) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldMembershipTierManual, v))
+}
+
+// MembershipTierManualNEQ applies the NEQ predicate on the "membership_tier_manual" field.
+func MembershipTierManualNEQ(v bool) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldMembershipTierManual, v))
+}
+
+// MembershipExemptEQ applies the EQ predicate on the "membership_exempt" field.
+func MembershipExemptEQ(v bool) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldMembershipExempt, v))
+}
+
+// MembershipExemptNEQ applies the NEQ predicate on the "membership_exempt" field.
+func MembershipExemptNEQ(v bool) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldMembershipExempt, v))
 }
 
 // RpmLimitEQ applies the EQ predicate on the "rpm_limit" field.

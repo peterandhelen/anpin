@@ -45,6 +45,7 @@
               <p class="mt-1 text-base font-semibold text-gray-900 dark:text-white">{{ user?.username || '' }}</p>
               <p class="mt-0.5 text-sm font-medium text-green-600 dark:text-green-400">{{ t('payment.currentBalance') }}: {{ user?.balance?.toFixed(2) || '0.00' }}</p>
             </div>
+            <MembershipProgress managed :membership-info="membershipInfo" :pending="membershipLoading" :failed="membershipError" :fallback-multiplier="balanceRechargeMultiplier" @retry="refreshMembership" />
             <div v-if="enabledMethods.length === 0" class="card py-16 text-center">
               <p class="text-gray-500 dark:text-gray-400">{{ t('payment.notAvailable') }}</p>
             </div>
@@ -314,6 +315,8 @@ import {
 import { platformAccentBarClass, platformBadgeLightClass, platformBadgeClass, platformTextClass, platformLabel } from '@/utils/platformColors'
 import SubscriptionPlanCard from '@/components/payment/SubscriptionPlanCard.vue'
 import PaymentStatusPanel from '@/components/payment/PaymentStatusPanel.vue'
+import MembershipProgress from '@/components/payment/MembershipProgress.vue'
+import { getMyMembershipInfo, resolveMembershipRechargeMultiplier, type MembershipInfo } from '@/api/membership'
 import Icon from '@/components/icons/Icon.vue'
 import { DEFAULT_PAYMENT_CURRENCY, formatPaymentAmount, normalizePaymentCurrency } from '@/components/payment/currency'
 import { planValiditySuffix as validitySuffixOf } from '@/components/payment/validity'
@@ -517,6 +520,7 @@ async function onPaymentSuccess() {
   const completedPayment = { ...paymentState.value }
   removeRecoverySnapshot()
   authStore.refreshUser()
+  await refreshMembership()
   if (paymentState.value.orderType === 'subscription') {
     subscriptionStore.fetchActiveSubscriptions(true).catch(() => {})
   }
@@ -533,6 +537,27 @@ const checkout = ref<CheckoutInfoResponse>({
   plans: [], balance_disabled: false, balance_recharge_multiplier: 1, subscription_usd_to_cny_rate: 0, recharge_fee_rate: 0, help_text: '', help_image_url: '', stripe_publishable_key: '',
   recharge_bonus_tiers: [], recharge_bonus_mode: 'bonus', recharge_bonus_notice: '',
 })
+
+const membershipInfo = ref<MembershipInfo | null>(null)
+const membershipLoading = ref(true)
+const membershipError = ref(false)
+let membershipRequestVersion = 0
+async function refreshMembership() {
+  const version = ++membershipRequestVersion
+  membershipLoading.value = true
+  membershipError.value = false
+  try {
+    const info = await getMyMembershipInfo()
+    if (version === membershipRequestVersion) membershipInfo.value = info
+  } catch {
+    if (version === membershipRequestVersion) {
+      membershipInfo.value = null
+      membershipError.value = true
+    }
+  } finally {
+    if (version === membershipRequestVersion) membershipLoading.value = false
+  }
+}
 
 const renderedHelpText = computed(() => DOMPurify.sanitize(
   marked.parse(checkout.value.help_text || '', { async: false, gfm: true, breaks: false }),
@@ -569,8 +594,7 @@ const visibleMethods = computed(() => getVisibleMethods(checkout.value.methods))
 const enabledMethods = computed(() => Object.keys(visibleMethods.value))
 const validAmount = computed(() => amount.value ?? 0)
 const balanceRechargeMultiplier = computed(() => {
-  const multiplier = checkout.value.balance_recharge_multiplier
-  return Number.isFinite(multiplier) && multiplier > 0 ? multiplier : 1
+  return resolveMembershipRechargeMultiplier(membershipInfo.value, checkout.value.balance_recharge_multiplier)
 })
 // 订阅 CNY 换算汇率（1 USD = X CNY）。0 = 未配置，订阅保持 price 直付（与后端 opt-in 条件严格镜像）。
 const subscriptionUsdToCnyRate = computed(() => {
@@ -957,6 +981,8 @@ async function createOrder(orderAmount: number, orderType: OrderType, planId?: n
         } else {
           const resultState = { ...decision.paymentState }
           resetPayment()
+          authStore.refreshUser()
+          await refreshMembership()
           await redirectToPaymentResult(resultState)
         }
       } catch (err: unknown) {
@@ -1163,6 +1189,7 @@ async function resumeWechatPaymentFromQuery() {
 }
 
 onMounted(async () => {
+  void refreshMembership()
   try {
     const res = await paymentAPI.getCheckoutInfo()
     checkout.value = res.data

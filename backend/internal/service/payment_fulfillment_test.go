@@ -767,6 +767,158 @@ func TestFulfillmentLeaseVersionRejectsStaleWorker(t *testing.T) {
 	require.NoError(t, svc.markCompleted(ctx, order, secondLease, "SUBSCRIPTION_SUCCESS"))
 }
 
+func TestMarkCompletedUpdatesRechargeProgressAndAutomaticTier(t *testing.T) {
+	tests := []struct {
+		name          string
+		startingTotal float64
+		payAmount     float64
+		wantTierID    *int64
+		wantTierName  string
+	}{
+		{name: "below first threshold", startingTotal: 0, payAmount: 49.99},
+		{name: "exact threshold", startingTotal: 40, payAmount: 10, wantTierID: int64Ptr(1), wantTierName: "Silver"},
+		{name: "crosses multiple tiers", startingTotal: 25, payAmount: 175, wantTierID: int64Ptr(2), wantTierName: "Gold"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := context.Background()
+			client := newPaymentConfigServiceTestClient(t)
+			createPaymentFulfillmentMembershipTiers(t, ctx, client)
+			order := createPaymentFulfillmentSubscriptionOrder(t, ctx, client, OrderStatusPaid, time.Now())
+			order, err := client.PaymentOrder.UpdateOneID(order.ID).SetPayAmount(tt.payAmount).Save(ctx)
+			require.NoError(t, err)
+			_, err = client.User.UpdateOneID(order.UserID).SetTotalRecharged(tt.startingTotal).Save(ctx)
+			require.NoError(t, err)
+
+			svc := &PaymentService{entClient: client}
+			lease, err := svc.acquirePaymentFulfillmentLease(ctx, order)
+			require.NoError(t, err)
+			require.NotNil(t, lease)
+			require.NoError(t, svc.markCompleted(ctx, order, lease, "RECHARGE_SUCCESS"))
+
+			got, err := client.User.Get(ctx, order.UserID)
+			require.NoError(t, err)
+			require.InDelta(t, tt.startingTotal+tt.payAmount, got.TotalRecharged, 1e-8)
+			require.Equal(t, tt.wantTierID, got.MembershipTierID)
+			require.Equal(t, tt.wantTierName, got.MembershipTierName)
+
+			// A duplicate completion observes the completed order and must not add again.
+			require.NoError(t, svc.markCompleted(ctx, order, lease, "RECHARGE_SUCCESS"))
+			got, err = client.User.Get(ctx, order.UserID)
+			require.NoError(t, err)
+			require.InDelta(t, tt.startingTotal+tt.payAmount, got.TotalRecharged, 1e-8)
+		})
+	}
+}
+
+func TestCompletedRechargeUpgradeAppliesTierMultiplierToNextQuote(t *testing.T) {
+	ctx := context.Background()
+	client := newPaymentConfigServiceTestClient(t)
+	createPaymentFulfillmentMembershipTiers(t, ctx, client)
+	_, err := client.ExecContext(ctx, `UPDATE membership_tiers SET recharge_multiplier = 1.05 WHERE id = 1`)
+	require.NoError(t, err)
+	order := createPaymentFulfillmentSubscriptionOrder(t, ctx, client, OrderStatusPaid, time.Now())
+	order, err = client.PaymentOrder.UpdateOneID(order.ID).SetPayAmount(60).Save(ctx)
+	require.NoError(t, err)
+	_, err = client.User.UpdateOneID(order.UserID).SetTotalRecharged(40).Save(ctx)
+	require.NoError(t, err)
+
+	svc := &PaymentService{entClient: client}
+	lease, err := svc.acquirePaymentFulfillmentLease(ctx, order)
+	require.NoError(t, err)
+	require.NotNil(t, lease)
+	require.NoError(t, svc.markCompleted(ctx, order, lease, "RECHARGE_SUCCESS"))
+	require.NoError(t, svc.markCompleted(ctx, order, lease, "RECHARGE_SUCCESS"))
+
+	got, err := client.User.Get(ctx, order.UserID)
+	require.NoError(t, err)
+	require.InDelta(t, 100, got.TotalRecharged, 1e-8)
+	require.Equal(t, int64Ptr(1), got.MembershipTierID)
+	require.Equal(t, "Silver", got.MembershipTierName)
+
+	membershipUser := &User{
+		ID:                 got.ID,
+		TotalRecharged:     got.TotalRecharged,
+		MembershipTierID:   got.MembershipTierID,
+		MembershipTierName: got.MembershipTierName,
+	}
+	cfg := &PaymentConfig{BalanceRechargeMultiplier: 1.25}
+	multiplier := svc.resolveBalanceRechargeMultiplier(ctx, membershipUser, cfg)
+	require.InDelta(t, 1.05, multiplier, 1e-8)
+	require.InDelta(t, 105, calculateCreditedBalance(100, multiplier), 1e-8)
+}
+
+func TestMarkCompletedPreservesManualAndExemptMembership(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		manual bool
+		exempt bool
+	}{
+		{name: "manual", manual: true},
+		{name: "exempt", exempt: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := context.Background()
+			client := newPaymentConfigServiceTestClient(t)
+			createPaymentFulfillmentMembershipTiers(t, ctx, client)
+			order := createPaymentFulfillmentSubscriptionOrder(t, ctx, client, OrderStatusPaid, time.Now())
+			order, err := client.PaymentOrder.UpdateOneID(order.ID).SetPayAmount(500).Save(ctx)
+			require.NoError(t, err)
+			_, err = client.User.UpdateOneID(order.UserID).
+				SetMembershipTierID(99).
+				SetMembershipTierName("Custom").
+				SetMembershipTierManual(tc.manual).
+				SetMembershipExempt(tc.exempt).
+				Save(ctx)
+			require.NoError(t, err)
+
+			svc := &PaymentService{entClient: client}
+			lease, err := svc.acquirePaymentFulfillmentLease(ctx, order)
+			require.NoError(t, err)
+			require.NotNil(t, lease)
+			require.NoError(t, svc.markCompleted(ctx, order, lease, "RECHARGE_SUCCESS"))
+
+			got, err := client.User.Get(ctx, order.UserID)
+			require.NoError(t, err)
+			require.InDelta(t, 500, got.TotalRecharged, 1e-8)
+			require.Equal(t, int64Ptr(99), got.MembershipTierID)
+			require.Equal(t, "Custom", got.MembershipTierName)
+		})
+	}
+}
+
+func TestMarkCompletedUsesPayAmountNotCreditedAmountForMembershipProgress(t *testing.T) {
+	ctx := context.Background()
+	client := newPaymentConfigServiceTestClient(t)
+	createPaymentFulfillmentMembershipTiers(t, ctx, client)
+	order := createPaymentFulfillmentSubscriptionOrder(t, ctx, client, OrderStatusPaid, time.Now())
+	order, err := client.PaymentOrder.UpdateOneID(order.ID).
+		SetAmount(150).
+		SetPayAmount(100).
+		SetBonusAmount(50).
+		Save(ctx)
+	require.NoError(t, err)
+
+	_, err = client.ExecContext(ctx, `INSERT INTO membership_tiers
+		(id, name, threshold_cny, recharge_multiplier, sort_order, enabled)
+		VALUES (125, 'Bonus boundary', 125, 1.1, 3, true)`)
+	require.NoError(t, err)
+
+	svc := &PaymentService{entClient: client}
+	lease, err := svc.acquirePaymentFulfillmentLease(ctx, order)
+	require.NoError(t, err)
+	require.NotNil(t, lease)
+	require.NoError(t, svc.markCompleted(ctx, order, lease, "RECHARGE_SUCCESS"))
+
+	got, err := client.User.Get(ctx, order.UserID)
+	require.NoError(t, err)
+	require.InDelta(t, 100, got.TotalRecharged, 1e-8)
+	require.Equal(t, int64Ptr(1), got.MembershipTierID)
+	require.Equal(t, "Silver", got.MembershipTierName)
+	require.NotEqual(t, int64Ptr(125), got.MembershipTierID)
+}
+
 func TestPublicRedeemStillEnforcesFailureLimit(t *testing.T) {
 	cache := &paymentFulfillmentRedeemCacheStub{count: redeemMaxFailedAttempts}
 	svc := &RedeemService{cache: cache}

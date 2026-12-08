@@ -1,4 +1,5 @@
 import type { OpsErrorDetail } from '@/api/admin/ops'
+import { sanitizeUpstreamDisplayText } from '@/utils/upstreamRedaction'
 
 const GENERIC_UPSTREAM_MESSAGES = new Set([
   'upstream request failed',
@@ -58,7 +59,7 @@ export function resolveUpstreamPayload(
       continue
     }
 
-    return payload
+    return sanitizeUpstreamDisplayText(payload)
   }
 
   return ''
@@ -71,7 +72,8 @@ export function resolvePrimaryResponseBody(
   if (!detail) return ''
 
   const upstreamPayload = resolveUpstreamPayload(detail)
-  const errorBody = String(detail.error_body || '').trim()
+  const rawErrorBody = String(detail.error_body || '').trim()
+  const errorBody = sanitizeUpstreamDisplayText(rawErrorBody)
 
   if (errorType === 'upstream') {
     return upstreamPayload || errorBody
@@ -83,7 +85,7 @@ export function resolvePrimaryResponseBody(
 
   // For request detail modal, keep client-visible body by default.
   // But if that body is a generic gateway wrapper, show upstream payload first.
-  if (upstreamPayload && isGenericGatewayUpstreamError(errorBody)) {
+  if (upstreamPayload && isGenericGatewayUpstreamError(rawErrorBody)) {
     return upstreamPayload
   }
 

@@ -402,7 +402,30 @@ func newPaymentConfigServiceTestClient(t *testing.T) *dbent.Client {
 	drv := entsql.OpenDB(dialect.SQLite, db)
 	client := enttest.NewClient(t, enttest.WithOptions(dbent.Driver(drv)))
 	t.Cleanup(func() { _ = client.Close() })
+	createPaymentFulfillmentMembershipTiers(t, context.Background(), client)
 	return client
+}
+
+func createPaymentFulfillmentMembershipTiers(t *testing.T, ctx context.Context, client *dbent.Client) {
+	t.Helper()
+	_, err := client.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS membership_tiers (
+		id INTEGER PRIMARY KEY,
+		name TEXT NOT NULL,
+		threshold_cny NUMERIC NOT NULL,
+		recharge_multiplier NUMERIC NOT NULL DEFAULT 1,
+		enabled BOOLEAN NOT NULL,
+		sort_order INTEGER NOT NULL
+	)`)
+	if err != nil {
+		t.Fatalf("create membership tiers table: %v", err)
+	}
+	_, err = client.ExecContext(ctx, `INSERT OR IGNORE INTO membership_tiers (id, name, threshold_cny, enabled, sort_order) VALUES
+		(1, 'Silver', 50, true, 10),
+		(2, 'Gold', 200, true, 20),
+		(3, 'Disabled', 100, false, 30)`)
+	if err != nil {
+		t.Fatalf("seed membership tiers: %v", err)
+	}
 }
 
 type paymentConfigSettingRepoStub struct {

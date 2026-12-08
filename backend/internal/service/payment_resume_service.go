@@ -252,6 +252,7 @@ func CanonicalizeReturnURL(raw string, srcHost string, srcURL string) (string, e
 	if !isPlainReturnURLHost(parsed.Hostname()) {
 		return "", infraerrors.BadRequest("INVALID_RETURN_URL", "return_url host is invalid")
 	}
+	parsed.ForceQuery = false
 	parsed.Fragment = ""
 	parsed.RawPath = ""
 	// Client-supplied query parameters are dropped: buildPaymentReturnURL adds
@@ -323,7 +324,9 @@ func buildPaymentReturnURL(base string, orderID int64, outTradeNo string, resume
 	}
 	parsed.Fragment = ""
 
-	query := parsed.Query()
+	// Build the query exclusively from server-side values; never carry over
+	// whatever query the base URL had.
+	query := url.Values{}
 	if orderID > 0 {
 		query.Set("order_id", strconv.FormatInt(orderID, 10))
 	}

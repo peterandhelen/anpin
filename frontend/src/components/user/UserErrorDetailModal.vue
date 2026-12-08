@@ -58,24 +58,25 @@
       <!-- Message -->
       <div v-if="detail.message">
         <span class="font-medium text-gray-500 dark:text-dark-400">{{ t('usage.errors.message') }}</span>
-        <p class="mt-0.5 text-gray-900 dark:text-dark-100 break-all">{{ detail.message }}</p>
+        <p class="mt-0.5 text-gray-900 dark:text-dark-100 break-all">{{ sanitizedMessage }}</p>
       </div>
 
       <!-- Error Body -->
       <div v-if="detail.error_body">
         <span class="font-medium text-gray-500 dark:text-dark-400">{{ t('usage.errors.detail.responseBody') }}</span>
-        <pre class="mt-1 overflow-auto max-h-[40vh] whitespace-pre-wrap break-all rounded-lg bg-gray-50 dark:bg-dark-900 border border-gray-200 dark:border-dark-700 p-3 text-xs text-gray-800 dark:text-dark-200">{{ detail.error_body }}</pre>
+        <pre class="mt-1 overflow-auto max-h-[40vh] whitespace-pre-wrap break-all rounded-lg bg-gray-50 dark:bg-dark-900 border border-gray-200 dark:border-dark-700 p-3 text-xs text-gray-800 dark:text-dark-200">{{ sanitizedErrorBody }}</pre>
       </div>
     </div>
   </BaseDialog>
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import { getMyErrorDetail } from '@/api/usage'
 import { formatDateTime } from '@/utils/format'
+import { sanitizeUpstreamDisplayText } from '@/utils/upstreamRedaction'
 import type { UserErrorRequestDetail } from '@/types'
 
 const props = defineProps<{
@@ -93,6 +94,8 @@ const loading = ref(false)
 const loadError = ref(false)
 const detail = ref<UserErrorRequestDetail | null>(null)
 let requestVersion = 0
+const sanitizedMessage = computed(() => sanitizeUpstreamDisplayText(detail.value?.message))
+const sanitizedErrorBody = computed(() => sanitizeUpstreamDisplayText(detail.value?.error_body))
 
 watch(
   () => [props.show, props.errorId] as const,

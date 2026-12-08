@@ -7,6 +7,7 @@ import UsersView from '../UsersView.vue'
 const {
   listUsers,
   toggleStatus,
+  toggleMembership,
   deleteUser,
   showError,
   showSuccess,
@@ -17,6 +18,7 @@ const {
 } = vi.hoisted(() => ({
   listUsers: vi.fn(),
   toggleStatus: vi.fn(),
+  toggleMembership: vi.fn(),
   deleteUser: vi.fn(),
   showError: vi.fn(),
   showSuccess: vi.fn(),
@@ -31,6 +33,7 @@ vi.mock('@/api/admin', () => ({
     users: {
       list: listUsers,
       toggleStatus,
+      toggleMembership,
       delete: deleteUser
     },
     groups: {
@@ -109,6 +112,7 @@ const DataTableStub = {
       <div v-for="row in data" :key="row.id">
         <slot name="cell-last_used_at" :value="row.last_used_at" :row="row" />
         <div :data-test="'actions-' + row.id"><slot name="cell-actions" :row="row" /></div>
+        <div :data-test="'membership-' + row.id"><slot name="cell-membership" :row="row" /></div>
       </div>
     </div>
   `
@@ -184,6 +188,7 @@ describe('admin UsersView', () => {
 
     listUsers.mockReset()
     toggleStatus.mockReset()
+    toggleMembership.mockReset()
     deleteUser.mockReset()
     showError.mockReset()
     showSuccess.mockReset()
@@ -347,6 +352,57 @@ describe('admin UsersView', () => {
 
     expect(listUsers).toHaveBeenCalledTimes(3)
     expect(wrapper.get('[data-test="row-state"]').text()).toBe('42:disabled:0')
+    wrapper.unmount()
+  })
+
+  it('shows the membership column by default and toggles membership in place', async () => {
+    listUsers.mockResolvedValue({
+      items: [createAdminUser({ id: 42, membership_tier_name: 'Gold' }), createAdminUser({ id: 43 })],
+      total: 2, page: 1, page_size: 20, pages: 1
+    })
+    toggleMembership.mockResolvedValue(createAdminUser({ id: 42, membership_exempt: true, membership_tier_name: 'Gold' }))
+    const wrapper = mountBulkDeleteView()
+    await flushPromises()
+
+    expect(wrapper.get('[data-test="columns"]').text().split(',')).toContain('membership')
+    expect(wrapper.get('[data-test="membership-42"]').text()).toContain('Gold')
+    expect(wrapper.get('[data-test="membership-43"]').text()).toContain('admin.users.membershipNormalTier')
+    const toggle = wrapper.get('[data-test="membership-42"] [data-test="membership-toggle"]')
+    expect(toggle.attributes('aria-checked')).toBe('true')
+
+    await toggle.trigger('click')
+    await flushPromises()
+
+    expect(toggleMembership).toHaveBeenCalledWith(42, false)
+    expect(listUsers).toHaveBeenCalledTimes(1)
+    expect(showSuccess).toHaveBeenCalledWith('admin.users.membershipToggleSuccess')
+    expect(wrapper.get('[data-test="membership-42"]').text()).toContain('admin.users.membershipDisabledTag')
+    expect(wrapper.get('[data-test="membership-42"] [data-test="membership-toggle"]').attributes('aria-checked')).toBe('false')
+    expect(wrapper.get('[data-test="membership-43"] [data-test="membership-toggle"]').attributes('aria-checked')).toBe('true')
+    wrapper.unmount()
+  })
+
+  it('ignores repeated membership clicks while a request is pending and reports failures', async () => {
+    let failToggle!: (error: Error) => void
+    toggleMembership.mockImplementation(() => new Promise<AdminUser>((_, reject) => { failToggle = reject }))
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const wrapper = mountBulkDeleteView()
+    await flushPromises()
+
+    const toggle = wrapper.get('[data-test="membership-42"] [data-test="membership-toggle"]')
+    await toggle.trigger('click')
+    expect(toggle.attributes('disabled')).toBeDefined()
+    await toggle.trigger('click')
+    expect(toggleMembership).toHaveBeenCalledTimes(1)
+
+    failToggle(new Error('boom'))
+    await flushPromises()
+
+    expect(showError).toHaveBeenCalledWith('admin.users.membershipToggleFailed')
+    expect(showSuccess).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-test="membership-42"] [data-test="membership-toggle"]').attributes('aria-checked')).toBe('true')
+    expect(wrapper.get('[data-test="membership-42"] [data-test="membership-toggle"]').attributes('disabled')).toBeUndefined()
+    errorSpy.mockRestore()
     wrapper.unmount()
   })
 

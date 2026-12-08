@@ -114,6 +114,10 @@ type UserUpdateFields struct {
 	AllowedGroups bool
 	// RestrictPublicGroups 覆盖 restrict_public_groups 列。
 	RestrictPublicGroups bool
+	MembershipTierID     bool
+	MembershipTierName   bool
+	MembershipTierManual bool
+	MembershipExempt     bool
 }
 
 // BalanceChange 记录一次余额变更前后的值。

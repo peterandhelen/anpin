@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"sort"
 	"strings"
 	"time"
@@ -219,6 +220,8 @@ func (s *adminServiceImpl) UpdateUser(ctx context.Context, id int64, input *Upda
 	oldRole := user.Role
 	oldRPMLimit := user.RPMLimit
 	oldAllowedGroups := append([]int64(nil), user.AllowedGroups...)
+	oldMembershipExempt := user.MembershipExempt
+	oldMembershipManual := user.MembershipTierManual
 
 	// fields 与下面的 input.X 判空条件一一对应：管理员没提交的列不写回，
 	// 避免这份快照回滚并发的扣费、状态变更或批量限额调整。
@@ -285,6 +288,57 @@ func (s *adminServiceImpl) UpdateUser(ctx context.Context, id int64, input *Upda
 	if input.RestrictPublicGroups != nil {
 		user.RestrictPublicGroups = *input.RestrictPublicGroups
 		fields.RestrictPublicGroups = true
+	}
+	if input.MembershipTierIDSet {
+		user.MembershipTierID = input.MembershipTierID
+		user.MembershipTierName = ""
+		if input.MembershipTierID != nil {
+			if s.entClient == nil {
+				return nil, fmt.Errorf("membership tier lookup requires database client")
+			}
+			rows, err := s.entClient.QueryContext(ctx, `SELECT name FROM membership_tiers WHERE id = $1`, *input.MembershipTierID)
+			if err != nil {
+				return nil, fmt.Errorf("get membership tier: %w", err)
+			}
+			if !rows.Next() {
+				rows.Close()
+				return nil, infraerrors.New(http.StatusBadRequest, "MEMBERSHIP_TIER_NOT_FOUND", "membership tier not found")
+			}
+			if err := rows.Scan(&user.MembershipTierName); err != nil {
+				rows.Close()
+				return nil, fmt.Errorf("scan membership tier: %w", err)
+			}
+			if err := rows.Close(); err != nil {
+				return nil, fmt.Errorf("close membership tier query: %w", err)
+			}
+		}
+		fields.MembershipTierID = true
+		fields.MembershipTierName = true
+	}
+	if input.MembershipTierManual != nil {
+		user.MembershipTierManual = *input.MembershipTierManual
+		fields.MembershipTierManual = true
+	}
+	if input.MembershipExempt != nil {
+		user.MembershipExempt = *input.MembershipExempt
+		fields.MembershipExempt = true
+	}
+	// Re-enabling membership or removing a manual override restores the automatic
+	// tier and its matching name. Exempt users retain their stored assignment.
+	if (oldMembershipExempt || oldMembershipManual) && !user.MembershipExempt && !user.MembershipTierManual && (!input.MembershipTierIDSet || (input.MembershipTierManual != nil && !*input.MembershipTierManual)) && s.entClient != nil {
+		tierID, tierName, found, err := resolveAutomaticMembershipTierForTotal(ctx, s.entClient, user.TotalRecharged)
+		if err != nil {
+			return nil, fmt.Errorf("resolve membership tier: %w", err)
+		}
+		if found {
+			user.MembershipTierID = &tierID
+			user.MembershipTierName = tierName
+		} else {
+			user.MembershipTierID = nil
+			user.MembershipTierName = ""
+		}
+		fields.MembershipTierID = true
+		fields.MembershipTierName = true
 	}
 
 	if err := s.userRepo.Update(ctx, user, fields); err != nil {

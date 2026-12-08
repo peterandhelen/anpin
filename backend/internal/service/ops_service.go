@@ -598,7 +598,7 @@ func sanitizeOpsUpstreamErrors(entry *OpsInsertErrorLogInput) error {
 		out.AccountName = truncateString(strings.TrimSpace(out.AccountName), 128)
 		out.ProxyName = truncateString(strings.TrimSpace(out.ProxyName), 128)
 		out.UpstreamRequestID = truncateString(strings.TrimSpace(out.UpstreamRequestID), 128)
-		out.UpstreamURL = truncateString(strings.TrimSpace(out.UpstreamURL), urlMaxLen)
+		out.UpstreamURL = truncateString(safeUpstreamURL(out.UpstreamURL), urlMaxLen)
 		if body := strings.TrimSpace(out.UpstreamResponseBody); keepBody && body != "" {
 			out.UpstreamResponseBody, _ = sanitizeErrorBodyForStorage(body, OpsErrorLogQueueBodyMaxBytes)
 		} else {
@@ -695,6 +695,9 @@ func (s *OpsService) GetErrorLogs(ctx context.Context, filter *OpsErrorLogFilter
 		log.Printf("[Ops] GetErrorLogs failed: %v", err)
 		return nil, err
 	}
+	for _, entry := range result.Errors {
+		sanitizeOpsErrorLog(entry)
+	}
 
 	return result, nil
 }
@@ -757,12 +760,28 @@ func (s *OpsService) GetErrorLogByID(ctx context.Context, id int64) (*OpsErrorLo
 		}
 		return nil, infraerrors.InternalServer("OPS_ERROR_LOAD_FAILED", "Failed to load ops error log").WithCause(err)
 	}
+	if detail != nil {
+		sanitizeOpsErrorLog(&detail.OpsErrorLog)
+		detail.ErrorBody = sanitizeUpstreamDisplayText(detail.ErrorBody)
+		detail.UpstreamErrorMessage = sanitizeUpstreamDisplayText(detail.UpstreamErrorMessage)
+		detail.UpstreamErrorDetail = sanitizeUpstreamDisplayText(detail.UpstreamErrorDetail)
+	}
 	if detail != nil && strings.TrimSpace(detail.UpstreamErrors) != "" {
 		if normalized, normalizeErr := normalizeOpsUpstreamErrorsJSON(detail.UpstreamErrors); normalizeErr == nil {
-			detail.UpstreamErrors = normalized
+			detail.UpstreamErrors = sanitizeUpstreamDisplayText(normalized)
+		} else {
+			detail.UpstreamErrors = sanitizeUpstreamDisplayText(detail.UpstreamErrors)
 		}
 	}
 	return detail, nil
+}
+
+func sanitizeOpsErrorLog(entry *OpsErrorLog) {
+	if entry == nil {
+		return
+	}
+	entry.Message = sanitizeUpstreamDisplayText(entry.Message)
+	entry.UpstreamEndpoint = safeUpstreamURL(entry.UpstreamEndpoint)
 }
 
 // GetUserErrorRequestDetail 返回某用户自己某条错误请求的脱敏详情(含 error_body)。

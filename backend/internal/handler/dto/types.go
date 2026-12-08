@@ -51,6 +51,13 @@ type AdminUser struct {
 	// RestrictPublicGroups 为 true 时，该用户仅可使用 allowed_groups 中列出的
 	// 公开分组。这是管理侧的权限开关，不下发给用户自身的接口。
 	RestrictPublicGroups bool `json:"restrict_public_groups"`
+
+	// 会员权限：MembershipExempt=true 表示管理员关闭了该用户的会员权限（默认 false = 开启）。
+	// 关闭后不享受会员加赠倍率、不随累计充值自动升级，用户端不展示会员等级/进度。
+	MembershipExempt     bool   `json:"membership_exempt"`
+	MembershipTierID     *int64 `json:"membership_tier_id"`
+	MembershipTierName   string `json:"membership_tier_name"`
+	MembershipTierManual bool   `json:"membership_tier_manual"`
 }
 
 type APIKey struct {

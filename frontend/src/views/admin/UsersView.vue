@@ -594,6 +594,26 @@
             </div>
           </template>
 
+          <template #cell-membership="{ row }">
+            <div class="flex items-center gap-2" data-test="membership-cell">
+              <span v-if="!row.membership_exempt" class="badge badge-warning">
+                {{ row.membership_tier_name || t('admin.users.membershipNormalTier') }}
+              </span>
+              <span v-else class="badge badge-gray">
+                {{ t('admin.users.membershipDisabledTag') }}
+              </span>
+              <Toggle
+                :model-value="!row.membership_exempt"
+                :disabled="membershipTogglingIds.has(row.id)"
+                :class="{ 'cursor-not-allowed opacity-50': membershipTogglingIds.has(row.id) }"
+                :title="!row.membership_exempt ? t('admin.users.membershipOn') : t('admin.users.membershipOff')"
+                :aria-label="t('admin.users.form.membershipEnabled')"
+                data-test="membership-toggle"
+                @update:model-value="handleToggleMembership(row)"
+              />
+            </div>
+          </template>
+
           <template #cell-created_at="{ value }">
             <span class="text-sm text-gray-500 dark:text-dark-400">{{ formatDateTime(value) }}</span>
           </template>
@@ -815,6 +835,7 @@ import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import GroupBadge from '@/components/common/GroupBadge.vue'
 import Select from '@/components/common/Select.vue'
+import Toggle from '@/components/common/Toggle.vue'
 import { buildApiKeyGroupFilterOptions } from './apiKeyGroupFilterOptions'
 import UserAttributesConfigModal from '@/components/user/UserAttributesConfigModal.vue'
 import UserConcurrencyCell from '@/components/user/UserConcurrencyCell.vue'
@@ -899,6 +920,7 @@ const allColumns = computed<Column[]>(() => [
   { key: 'usage_antigravity', label: t('admin.users.columns.usageAntigravity'), sortable: false },
   { key: 'concurrency', label: t('admin.users.columns.concurrency'), sortable: true },
   { key: 'status', label: t('admin.users.columns.status'), sortable: true },
+  { key: 'membership', label: t('admin.users.columns.membership'), sortable: false },
   { key: 'last_active_at', label: t('admin.users.columns.lastActive'), sortable: true },
   { key: 'last_used_at', label: t('admin.users.columns.lastUsed'), sortable: true },
   { key: 'created_at', label: t('admin.users.columns.created'), sortable: true },
@@ -1763,6 +1785,39 @@ const handleToggleStatus = async (user: AdminUser) => {
   } catch (error: any) {
     appStore.showError(error.response?.data?.detail || t('admin.users.failedToToggle'))
     console.error('Error toggling user status:', error)
+  }
+}
+
+// 会员权限快捷切换：记录进行中的用户 ID，防止重复点击
+const membershipTogglingIds = reactive<Set<number>>(new Set())
+
+const handleToggleMembership = async (user: AdminUser) => {
+  if (membershipTogglingIds.has(user.id)) return
+  // 开关语义：开 = !membership_exempt；当前关闭（exempt=true）时本次操作为开启
+  const enable = !!user.membership_exempt
+  membershipTogglingIds.add(user.id)
+  try {
+    const updated = await adminAPI.users.toggleMembership(user.id, enable)
+    appStore.showSuccess(t('admin.users.membershipToggleSuccess'))
+    if (loading.value) {
+      // 与本次更新并发的列表请求可能读到更新前的状态，重新拉取保证一致。
+      loadUsers()
+      return
+    }
+    // 只回写会员相关字段，避免覆盖列表专属字段。
+    const row = users.value.find((u) => u.id === user.id)
+    if (row) {
+      row.membership_exempt = updated?.membership_exempt ?? !enable
+      if (updated?.membership_tier_id !== undefined) row.membership_tier_id = updated.membership_tier_id
+      if (updated?.membership_tier_name !== undefined) row.membership_tier_name = updated.membership_tier_name
+      if (updated?.membership_tier_manual !== undefined) row.membership_tier_manual = updated.membership_tier_manual
+      if (updated?.updated_at) row.updated_at = updated.updated_at
+    }
+  } catch (error: any) {
+    appStore.showError(error.response?.data?.detail || t('admin.users.membershipToggleFailed'))
+    console.error('Error toggling user membership:', error)
+  } finally {
+    membershipTogglingIds.delete(user.id)
   }
 }
 

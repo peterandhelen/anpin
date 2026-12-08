@@ -1,17 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { post } = vi.hoisted(() => ({
+const { post, put } = vi.hoisted(() => ({
   post: vi.fn(),
+  put: vi.fn(),
 }))
 
 vi.mock('@/api/client', () => ({
   apiClient: {
     post,
+    put,
   },
 }))
 
 import {
   batchUpdateLimits,
+  toggleMembership,
   bindUserAuthIdentity,
   type AdminBindAuthIdentityRequest,
   type AdminBoundAuthIdentity,
@@ -82,6 +85,11 @@ const batchResponseContractExact: Assert<
 > = true
 
 describe('admin users api auth identity binding', () => {
+  it.each([true, false])('updates membership enabled=%s through the existing user endpoint', async (enabled) => {
+    put.mockResolvedValueOnce({ data: { id: 7, membership_exempt: !enabled } })
+    expect(await toggleMembership(7, enabled)).toEqual({ id: 7, membership_exempt: !enabled })
+    expect(put).toHaveBeenLastCalledWith('/admin/users/7', { membership_exempt: !enabled })
+  })
   beforeEach(() => {
     post.mockReset()
   })

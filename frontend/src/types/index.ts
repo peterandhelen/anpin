@@ -112,6 +112,15 @@ export interface AdminUser extends User {
   restrict_public_groups?: boolean
   // 当前并发数（仅管理员列表接口返回）
   current_concurrency?: number
+  // 会员权限：true = 会员服务已关闭；false/缺省 = 开启
+  membership_exempt?: boolean
+  // 当前会员等级（未达任何等级时为 null / 空字符串）
+  membership_tier_id?: number | null
+  membership_tier_name?: string
+  // 会员等级是否由管理员手动指定
+  membership_tier_manual?: boolean
+  // 累计充值金额
+  total_recharged?: number
 }
 
 export interface LoginRequest {
@@ -2112,6 +2121,8 @@ export interface UpdateUserRequest {
   status?: 'active' | 'disabled'
   allowed_groups?: number[] | null
   restrict_public_groups?: boolean
+  // 会员权限开关：true = 关闭该用户的会员服务（不享受会员充值加赠/等级自动升级）
+  membership_exempt?: boolean
   // 用户专属分组倍率配置 (group_id -> rate_multiplier | null)
   // null 表示删除该分组的专属倍率
   group_rates?: Record<number, number | null>

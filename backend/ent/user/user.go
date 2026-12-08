@@ -63,6 +63,14 @@ const (
 	FieldBalanceNotifyExtraEmails = "balance_notify_extra_emails"
 	// FieldTotalRecharged holds the string denoting the total_recharged field in the database.
 	FieldTotalRecharged = "total_recharged"
+	// FieldMembershipTierID holds the string denoting the membership_tier_id field in the database.
+	FieldMembershipTierID = "membership_tier_id"
+	// FieldMembershipTierName holds the string denoting the membership_tier_name field in the database.
+	FieldMembershipTierName = "membership_tier_name"
+	// FieldMembershipTierManual holds the string denoting the membership_tier_manual field in the database.
+	FieldMembershipTierManual = "membership_tier_manual"
+	// FieldMembershipExempt holds the string denoting the membership_exempt field in the database.
+	FieldMembershipExempt = "membership_exempt"
 	// FieldRpmLimit holds the string denoting the rpm_limit field in the database.
 	FieldRpmLimit = "rpm_limit"
 	// EdgeAPIKeys holds the string denoting the api_keys edge name in mutations.
@@ -220,6 +228,10 @@ var Columns = []string{
 	FieldBalanceNotifyThreshold,
 	FieldBalanceNotifyExtraEmails,
 	FieldTotalRecharged,
+	FieldMembershipTierID,
+	FieldMembershipTierName,
+	FieldMembershipTierManual,
+	FieldMembershipExempt,
 	FieldRpmLimit,
 }
 
@@ -293,6 +305,12 @@ var (
 	DefaultBalanceNotifyExtraEmails string
 	// DefaultTotalRecharged holds the default value on creation for the "total_recharged" field.
 	DefaultTotalRecharged float64
+	// DefaultMembershipTierName holds the default value on creation for the "membership_tier_name" field.
+	DefaultMembershipTierName string
+	// DefaultMembershipTierManual holds the default value on creation for the "membership_tier_manual" field.
+	DefaultMembershipTierManual bool
+	// DefaultMembershipExempt holds the default value on creation for the "membership_exempt" field.
+	DefaultMembershipExempt bool
 	// DefaultRpmLimit holds the default value on creation for the "rpm_limit" field.
 	DefaultRpmLimit int
 )
@@ -423,6 +441,26 @@ func ByBalanceNotifyExtraEmails(opts ...sql.OrderTermOption) OrderOption {
 // ByTotalRecharged orders the results by the total_recharged field.
 func ByTotalRecharged(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldTotalRecharged, opts...).ToFunc()
+}
+
+// ByMembershipTierID orders the results by the membership_tier_id field.
+func ByMembershipTierID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldMembershipTierID, opts...).ToFunc()
+}
+
+// ByMembershipTierName orders the results by the membership_tier_name field.
+func ByMembershipTierName(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldMembershipTierName, opts...).ToFunc()
+}
+
+// ByMembershipTierManual orders the results by the membership_tier_manual field.
+func ByMembershipTierManual(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldMembershipTierManual, opts...).ToFunc()
+}
+
+// ByMembershipExempt orders the results by the membership_exempt field.
+func ByMembershipExempt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldMembershipExempt, opts...).ToFunc()
 }
 
 // ByRpmLimit orders the results by the rpm_limit field.

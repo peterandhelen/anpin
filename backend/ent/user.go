@@ -65,6 +65,14 @@ type User struct {
 	BalanceNotifyExtraEmails string `json:"balance_notify_extra_emails,omitempty"`
 	// TotalRecharged holds the value of the "total_recharged" field.
 	TotalRecharged float64 `json:"total_recharged,omitempty"`
+	// MembershipTierID holds the value of the "membership_tier_id" field.
+	MembershipTierID *int64 `json:"membership_tier_id,omitempty"`
+	// MembershipTierName holds the value of the "membership_tier_name" field.
+	MembershipTierName string `json:"membership_tier_name,omitempty"`
+	// MembershipTierManual holds the value of the "membership_tier_manual" field.
+	MembershipTierManual bool `json:"membership_tier_manual,omitempty"`
+	// MembershipExempt holds the value of the "membership_exempt" field.
+	MembershipExempt bool `json:"membership_exempt,omitempty"`
 	// RpmLimit holds the value of the "rpm_limit" field.
 	RpmLimit int `json:"rpm_limit,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
@@ -239,13 +247,13 @@ func (*User) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case user.FieldTotpEnabled, user.FieldRestrictPublicGroups, user.FieldBalanceNotifyEnabled:
+		case user.FieldTotpEnabled, user.FieldRestrictPublicGroups, user.FieldBalanceNotifyEnabled, user.FieldMembershipTierManual, user.FieldMembershipExempt:
 			values[i] = new(sql.NullBool)
 		case user.FieldBalance, user.FieldFrozenBalance, user.FieldBalanceNotifyThreshold, user.FieldTotalRecharged:
 			values[i] = new(sql.NullFloat64)
-		case user.FieldID, user.FieldConcurrency, user.FieldRpmLimit:
+		case user.FieldID, user.FieldConcurrency, user.FieldMembershipTierID, user.FieldRpmLimit:
 			values[i] = new(sql.NullInt64)
-		case user.FieldEmail, user.FieldPasswordHash, user.FieldRole, user.FieldStatus, user.FieldUsername, user.FieldNotes, user.FieldTotpSecretEncrypted, user.FieldSignupSource, user.FieldBalanceNotifyThresholdType, user.FieldBalanceNotifyExtraEmails:
+		case user.FieldEmail, user.FieldPasswordHash, user.FieldRole, user.FieldStatus, user.FieldUsername, user.FieldNotes, user.FieldTotpSecretEncrypted, user.FieldSignupSource, user.FieldBalanceNotifyThresholdType, user.FieldBalanceNotifyExtraEmails, user.FieldMembershipTierName:
 			values[i] = new(sql.NullString)
 		case user.FieldCreatedAt, user.FieldUpdatedAt, user.FieldDeletedAt, user.FieldTotpEnabledAt, user.FieldLastLoginAt, user.FieldLastActiveAt:
 			values[i] = new(sql.NullTime)
@@ -419,6 +427,31 @@ func (_m *User) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field total_recharged", values[i])
 			} else if value.Valid {
 				_m.TotalRecharged = value.Float64
+			}
+		case user.FieldMembershipTierID:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field membership_tier_id", values[i])
+			} else if value.Valid {
+				_m.MembershipTierID = new(int64)
+				*_m.MembershipTierID = value.Int64
+			}
+		case user.FieldMembershipTierName:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field membership_tier_name", values[i])
+			} else if value.Valid {
+				_m.MembershipTierName = value.String
+			}
+		case user.FieldMembershipTierManual:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field membership_tier_manual", values[i])
+			} else if value.Valid {
+				_m.MembershipTierManual = value.Bool
+			}
+		case user.FieldMembershipExempt:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field membership_exempt", values[i])
+			} else if value.Valid {
+				_m.MembershipExempt = value.Bool
 			}
 		case user.FieldRpmLimit:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -615,6 +648,20 @@ func (_m *User) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("total_recharged=")
 	builder.WriteString(fmt.Sprintf("%v", _m.TotalRecharged))
+	builder.WriteString(", ")
+	if v := _m.MembershipTierID; v != nil {
+		builder.WriteString("membership_tier_id=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	builder.WriteString("membership_tier_name=")
+	builder.WriteString(_m.MembershipTierName)
+	builder.WriteString(", ")
+	builder.WriteString("membership_tier_manual=")
+	builder.WriteString(fmt.Sprintf("%v", _m.MembershipTierManual))
+	builder.WriteString(", ")
+	builder.WriteString("membership_exempt=")
+	builder.WriteString(fmt.Sprintf("%v", _m.MembershipExempt))
 	builder.WriteString(", ")
 	builder.WriteString("rpm_limit=")
 	builder.WriteString(fmt.Sprintf("%v", _m.RpmLimit))

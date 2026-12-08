@@ -129,7 +129,7 @@ func (h *PaymentWebhookHandler) handleNotify(c *gin.Context, providerKey string)
 		return
 	}
 
-	if err := h.paymentService.HandlePaymentNotification(c.Request.Context(), notification, resolvedProviderKey); err != nil {
+	if err := h.paymentService.HandleWebhookNotification(c.Request.Context(), notification, resolvedProviderKey); err != nil {
 		// Unknown order: ack with 2xx so the provider stops retrying. This
 		// guards against foreign environments whose webhook endpoints are
 		// (mis)configured to point at us — without a 2xx, the provider will
@@ -142,6 +142,18 @@ func (h *PaymentWebhookHandler) handleNotify(c *gin.Context, providerKey string)
 				"tradeNo", notification.TradeNo,
 			)
 			writeSuccessResponse(c, resolvedProviderKey)
+			return
+		}
+		// Upstream order query explicitly contradicts the (signature-valid)
+		// notification: do not ack as success so the payment is not credited.
+		if errors.Is(err, service.ErrPaymentUpstreamVerifyRejected) {
+			slog.Warn("[Payment Webhook] upstream verification rejected notification",
+				"provider", resolvedProviderKey,
+				"outTradeNo", notification.OrderID,
+				"tradeNo", notification.TradeNo,
+				"error", err,
+			)
+			c.String(http.StatusBadRequest, "verify failed")
 			return
 		}
 		slog.Error("[Payment Webhook] handle notification failed", "provider", resolvedProviderKey, "error", err)

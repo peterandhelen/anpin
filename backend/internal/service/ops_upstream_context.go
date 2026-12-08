@@ -3,6 +3,8 @@ package service
 import (
 	"encoding/json"
 	"errors"
+	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -705,18 +707,96 @@ func normalizeOpsUpstreamErrorsJSON(raw string) (string, error) {
 	return out, nil
 }
 
-// safeUpstreamURL returns scheme + host + path from a URL, stripping query/fragment
-// to avoid leaking sensitive query parameters (e.g. OAuth tokens).
+var upstreamURLTextPattern = regexp.MustCompile(`(?i)(?:https?|wss?):/{1,3}[^\s"'<>\\]+|//[^\s"'<>\\]+`)
+
+// Incomplete JSON cannot be traversed structurally. Remove quoted URL fields,
+// including escaped keys/quotes and truncated values, before scanning URL text.
+// Restrict this fallback to upstream URL keys so bare hosts in prose survive.
+var upstreamURLFieldTextPattern = regexp.MustCompile(`(?i)\\*"upstream[_. -]*url\\*"\s*:\s*\\*"[^"\r\n]*(?:"|$)\s*,?`)
+
+func sanitizeUpstreamURLText(raw string) string {
+	raw = upstreamURLFieldTextPattern.ReplaceAllString(raw, "")
+	// Decode escaped slashes even when the surrounding JSON is incomplete.
+	raw = strings.ReplaceAll(raw, `\/`, `/`)
+	return upstreamURLTextPattern.ReplaceAllStringFunc(raw, func(match string) string {
+		clean := strings.TrimRight(match, ".,);]}")
+		return safeUpstreamURL(clean) + match[len(clean):]
+	})
+}
+
+// safeUpstreamURL removes provider authority and credentials while retaining the
+// request path needed to diagnose which upstream operation failed.
 func safeUpstreamURL(rawURL string) string {
 	rawURL = strings.TrimSpace(rawURL)
 	if rawURL == "" {
 		return ""
 	}
-	if idx := strings.IndexByte(rawURL, '?'); idx >= 0 {
-		rawURL = rawURL[:idx]
+	parseTarget := rawURL
+	if strings.HasPrefix(parseTarget, "//") {
+		parseTarget = "https:" + parseTarget
 	}
-	if idx := strings.IndexByte(rawURL, '#'); idx >= 0 {
+	parsed, err := url.Parse(parseTarget)
+	if err == nil && parsed.Host != "" {
+		if parsed.EscapedPath() == "" {
+			return "[upstream]"
+		}
+		return "[upstream]" + parsed.EscapedPath()
+	}
+	if strings.Contains(parseTarget, "://") || strings.HasPrefix(parseTarget, "//") {
+		return "[upstream]"
+	}
+	if idx := strings.IndexAny(rawURL, "?#"); idx >= 0 {
 		rawURL = rawURL[:idx]
 	}
 	return rawURL
+}
+
+func sanitizeUpstreamDisplayText(raw string) string {
+	if strings.TrimSpace(raw) == "" {
+		return raw
+	}
+	var decoded any
+	if err := json.Unmarshal([]byte(raw), &decoded); err == nil {
+		if encoded, marshalErr := json.Marshal(sanitizeUpstreamJSONValue(decoded)); marshalErr == nil {
+			return string(encoded)
+		}
+	}
+	return sanitizeUpstreamURLText(raw)
+}
+
+func sanitizeUpstreamJSONValue(value any) any {
+	switch typed := value.(type) {
+	case map[string]any:
+		clean := make(map[string]any, len(typed))
+		for key, item := range typed {
+			normalizedKey := strings.ToLower(strings.NewReplacer("_", "", "-", "", " ", "", ".", "").Replace(key))
+			if normalizedKey == "upstreamurl" {
+				continue
+			}
+			clean[key] = sanitizeUpstreamJSONValue(item)
+		}
+		return clean
+	case []any:
+		clean := make([]any, len(typed))
+		for i, item := range typed {
+			clean[i] = sanitizeUpstreamJSONValue(item)
+		}
+		return clean
+	case string:
+		clean := sanitizeUpstreamURLText(typed)
+		var nested any
+		if json.Unmarshal([]byte(typed), &nested) == nil {
+			// Preserve embedded JSON as text; redact its URL fields while keeping
+			// diagnostic paths in stringified payloads.
+			switch nested.(type) {
+			case string, map[string]any, []any:
+				if encoded, err := json.Marshal(sanitizeUpstreamJSONValue(nested)); err == nil {
+					return string(encoded)
+				}
+			}
+		}
+		return clean
+	default:
+		return value
+	}
 }

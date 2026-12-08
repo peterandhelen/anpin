@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -16,18 +17,72 @@ func TestSafeUpstreamURL(t *testing.T) {
 		input string
 		want  string
 	}{
-		{"strips query", "https://api.anthropic.com/v1/messages?beta=true", "https://api.anthropic.com/v1/messages"},
-		{"strips fragment", "https://api.openai.com/v1/responses#frag", "https://api.openai.com/v1/responses"},
-		{"strips both", "https://host/path?token=secret#x", "https://host/path"},
-		{"no query or fragment", "https://host/path", "https://host/path"},
+		{"strips query and host", "https://api.anthropic.com/v1/messages?beta=true", "[upstream]/v1/messages"},
+		{"strips fragment and host", "https://api.openai.com/v1/responses#frag", "[upstream]/v1/responses"},
+		{"strips credentials", "https://user:secret@host/path?token=secret#x", "[upstream]/path"},
+		{"keeps diagnostic path", "https://host/path", "[upstream]/path"},
+		{"protocol relative", "//private.example/v1/chat?token=secret", "[upstream]/v1/chat"},
+		{"host only", "wss://socket.example", "[upstream]"},
+		{"malformed authority", "https://user:secret@[broken/path?token=secret", "[upstream]"},
 		{"empty string", "", ""},
 		{"whitespace only", "  ", ""},
-		{"query before fragment", "https://h/p?a=1#f", "https://h/p"},
+		{"query before fragment", "https://h/p?a=1#f", "[upstream]/p"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			require.Equal(t, tt.want, safeUpstreamURL(tt.input))
 		})
+	}
+}
+
+func TestSanitizeUpstreamDisplayTextRecursivelyRemovesHosts(t *testing.T) {
+	raw := `{"upstream_url":"https://private.example/v1/messages?key=secret","message":"POST https://private.example/v1/messages?key=secret failed","nested":["wss://socket.example/ws?token=secret"]}`
+	clean := sanitizeUpstreamDisplayText(raw)
+	require.NotContains(t, clean, "private.example")
+	require.NotContains(t, clean, "socket.example")
+	require.NotContains(t, clean, "secret")
+	require.NotContains(t, clean, "upstream_url")
+	require.Contains(t, clean, "[upstream]/v1/messages")
+	require.Contains(t, clean, "[upstream]/ws")
+}
+
+func TestSanitizeUpstreamDisplayTextMalformedEscapedNestedJSON(t *testing.T) {
+	payloads := map[string]string{
+		"malformed bare authority": `{"upstream_url":"user:credential@private.example:8443/v1/messages?token=secret","message":"POST https://private.example:8443/v1/messages?token=secret failed","request_id":"req-keep","status":502`,
+		"escaped malformed":        `{\"Upstream-URL\":\"private.example:8443/v1/messages?token=secret\",\"message\":\"POST https:\/\/private.example:8443/v1/messages?token=secret failed\",\"request_id\":\"req-keep\",\"status\":502`,
+		"nested malformed string":  `{"detail":"{\"upstream.url\":\"private.example:8443/v1/messages?token=secret\",\"message\":\"POST https://private.example:8443/v1/messages?token=secret failed\",\"request_id\":\"req-keep\",\"status\":502"}`,
+		"nested valid string":      `{"detail":"{\"upstream_url\":\"private.example:8443/v1/messages?token=secret\",\"message\":\"POST https://private.example:8443/v1/messages?token=secret failed\",\"request_id\":\"req-keep\",\"status\":502}"}`,
+		"truncated field":          `{"request_id":"req-keep","status":502,"message":"POST https://private.example:8443/v1/messages?token=secret failed","upstream_url":"private.example:8443/unfinished`,
+	}
+	// Stringified payloads may be wrapped repeatedly by logging/JSON encoders.
+	for _, name := range []string{"nested valid string", "nested malformed string"} {
+		wrapped, err := json.Marshal(payloads[name])
+		require.NoError(t, err)
+		payloads["double encoded "+name] = string(wrapped)
+	}
+	for name, payload := range payloads {
+		t.Run(name, func(t *testing.T) {
+			clean := sanitizeUpstreamDisplayText(payload)
+			for _, secret := range []string{"private.example", "8443", "credential", "token=", "secret", "upstream_url", "Upstream-URL", "upstream.url"} {
+				require.NotContains(t, clean, secret)
+			}
+			require.Contains(t, clean, "/v1/messages")
+			require.Contains(t, clean, "req-keep")
+			require.Contains(t, clean, "502")
+		})
+	}
+}
+
+func TestSanitizeUpstreamDisplayTextPreservesDiagnosticMetadata(t *testing.T) {
+	raw := `{"message":"route private.example refused; POST https://private.example/v1/messages?key=secret failed","request_id":"req-keep","account_id":42,"status":502,"nested":[{"Upstream_URL":"private.example:8443"},{"upstream-url":"private.example"},{"upstream.url":"private.example"}]}`
+	var clean map[string]any
+	require.NoError(t, json.Unmarshal([]byte(sanitizeUpstreamDisplayText(raw)), &clean))
+	require.Equal(t, "route private.example refused; POST [upstream]/v1/messages failed", clean["message"])
+	require.Equal(t, "req-keep", clean["request_id"])
+	require.Equal(t, float64(42), clean["account_id"])
+	require.Equal(t, float64(502), clean["status"])
+	for _, item := range clean["nested"].([]any) {
+		require.Empty(t, item)
 	}
 }
 

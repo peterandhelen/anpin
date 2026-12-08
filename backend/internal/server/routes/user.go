@@ -40,6 +40,12 @@ func RegisterUserRoutes(
 			user.GET("/api-keys/:id/usage/daily", panelRateLimiter.Heavy(), h.Usage.GetMyAPIKeyDailyUsage)
 			user.GET("/platform-quotas", h.User.GetMyPlatformQuotas)
 
+			membership := user.Group("/membership")
+			{
+				membership.GET("/my-info", h.Membership.MyInfo)
+				membership.GET("/tiers", h.Membership.ListTiers)
+			}
+
 			// 通知邮箱管理
 			notifyEmail := user.Group("/notify-email")
 			{

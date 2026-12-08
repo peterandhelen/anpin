@@ -320,6 +320,22 @@ func (r *userRepository) Update(ctx context.Context, userIn *service.User, field
 	if fields.RestrictPublicGroups {
 		updateOp = updateOp.SetRestrictPublicGroups(userIn.RestrictPublicGroups)
 	}
+	if fields.MembershipTierID {
+		if userIn.MembershipTierID == nil {
+			updateOp = updateOp.ClearMembershipTierID()
+		} else {
+			updateOp = updateOp.SetMembershipTierID(*userIn.MembershipTierID)
+		}
+	}
+	if fields.MembershipTierName {
+		updateOp = updateOp.SetMembershipTierName(userIn.MembershipTierName)
+	}
+	if fields.MembershipTierManual {
+		updateOp = updateOp.SetMembershipTierManual(userIn.MembershipTierManual)
+	}
+	if fields.MembershipExempt {
+		updateOp = updateOp.SetMembershipExempt(userIn.MembershipExempt)
+	}
 	if fields.BalanceNotifySettings {
 		updateOp = updateOp.
 			SetBalanceNotifyEnabled(userIn.BalanceNotifyEnabled).
@@ -831,7 +847,7 @@ func (r *userRepository) UpdateBalance(ctx context.Context, id int64, amount flo
 	client := clientFromContext(ctx, r.client)
 	update := client.User.Update().Where(dbuser.IDEQ(id)).AddBalance(amount)
 	// Track cumulative recharge amount for percentage-based notifications
-	if amount > 0 {
+	if amount > 0 && !service.ShouldSkipTotalRecharged(ctx) {
 		update = update.AddTotalRecharged(amount)
 	}
 	n, err := update.Save(ctx)
@@ -1535,6 +1551,11 @@ func applyUserEntityToService(dst *service.User, src *dbent.User) {
 	dst.SignupSource = src.SignupSource
 	dst.LastLoginAt = src.LastLoginAt
 	dst.LastActiveAt = src.LastActiveAt
+	dst.TotalRecharged = src.TotalRecharged
+	dst.MembershipTierID = src.MembershipTierID
+	dst.MembershipTierName = src.MembershipTierName
+	dst.MembershipTierManual = src.MembershipTierManual
+	dst.MembershipExempt = src.MembershipExempt
 	dst.CreatedAt = src.CreatedAt
 	dst.UpdatedAt = src.UpdatedAt
 }

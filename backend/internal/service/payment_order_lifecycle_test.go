@@ -849,6 +849,51 @@ func TestPaymentOrderQueryReferenceUsesOutTradeNoForOfficialProviders(t *testing
 	}))
 }
 
+func TestResolveBalanceRechargeMultiplierUsesMembershipTier(t *testing.T) {
+	ctx := context.Background()
+	client := newPaymentOrderLifecycleTestClient(t)
+
+	_, err := client.ExecContext(ctx, `
+		INSERT INTO membership_tiers
+			(id, name, threshold_cny, recharge_multiplier, sort_order, enabled)
+		VALUES (101, 'Multiplier Tier', 100, 1.02, 10, true)
+	`)
+	require.NoError(t, err)
+	tierID := int64(101)
+
+	svc := &PaymentService{entClient: client}
+	user := &User{ID: 101, TotalRecharged: 100, MembershipTierID: &tierID, MembershipTierName: "Multiplier Tier"}
+	require.Equal(t, 1.02, svc.resolveBalanceRechargeMultiplier(ctx, user, &PaymentConfig{BalanceRechargeMultiplier: 1.25}))
+	require.Equal(t, 102.0, calculateCreditedBalance(100, svc.resolveBalanceRechargeMultiplier(ctx, user, &PaymentConfig{BalanceRechargeMultiplier: 1.25})))
+
+	user.MembershipExempt = true
+	require.Equal(t, 1.25, svc.resolveBalanceRechargeMultiplier(ctx, user, &PaymentConfig{BalanceRechargeMultiplier: 1.25}))
+}
+
+func TestRechargeBonusQuoteUsesMembershipMultiplier(t *testing.T) {
+	ctx := context.Background()
+	client := newPaymentOrderLifecycleTestClient(t)
+	_, err := client.ExecContext(ctx, `INSERT INTO membership_tiers
+		(id, name, threshold_cny, recharge_multiplier, sort_order, enabled)
+		VALUES (102, 'Gold', 200, 1.02, 20, true)`)
+	require.NoError(t, err)
+	tierID := int64(102)
+	svc := &PaymentService{entClient: client}
+	cfg := &PaymentConfig{
+		BalanceRechargeMultiplier: 1.25,
+		RechargeBonusTiers:        []RechargeBonusTier{{MinAmount: 100, BonusPercent: 10}},
+		RechargeBonusMode:         RechargeBonusModeBonus,
+	}
+	quoteCfg := *cfg
+	quoteCfg.BalanceRechargeMultiplier = svc.resolveBalanceRechargeMultiplier(ctx, &User{
+		ID: 102, TotalRecharged: 200, MembershipTierID: &tierID,
+	}, cfg)
+	quote := quoteRechargeBonus(&quoteCfg, 100, payment.DefaultPaymentCurrency)
+	require.InDelta(t, 100, quote.PayBase, 1e-8)
+	require.InDelta(t, 102, quote.Credited-quote.Bonus, 1e-8)
+	require.InDelta(t, 112.20, quote.Credited, 1e-8)
+}
+
 func newPaymentOrderLifecycleTestClient(t *testing.T) *dbent.Client {
 	t.Helper()
 
@@ -862,5 +907,6 @@ func newPaymentOrderLifecycleTestClient(t *testing.T) *dbent.Client {
 	drv := entsql.OpenDB(dialect.SQLite, db)
 	client := enttest.NewClient(t, enttest.WithOptions(dbent.Driver(drv)))
 	t.Cleanup(func() { _ = client.Close() })
+	createPaymentFulfillmentMembershipTiers(t, context.Background(), client)
 	return client
 }

@@ -69,7 +69,9 @@ func (s *PaymentService) CreateOrder(ctx context.Context, req CreateOrderRequest
 		limitAmount = plan.Price
 	} else if req.OrderType == payment.OrderTypeBalance {
 		// 阈值按支付金额命中。赠金模式：到账 = 基数 + 赠送；折扣模式：到账 = 基数，实付基数按折扣减少。
-		quote := quoteRechargeBonus(cfg, req.Amount, methodCurrency)
+		quoteCfg := *cfg
+		quoteCfg.BalanceRechargeMultiplier = s.resolveBalanceRechargeMultiplier(ctx, user, cfg)
+		quote := quoteRechargeBonus(&quoteCfg, req.Amount, methodCurrency)
 		limitAmount = quote.PayBase
 		bonusAmount = quote.Bonus
 		orderAmount = quote.Credited
@@ -117,6 +119,58 @@ func (s *PaymentService) CreateOrder(ctx context.Context, req CreateOrderRequest
 		return nil, err
 	}
 	return resp, nil
+}
+
+func (s *PaymentService) resolveBalanceRechargeMultiplier(ctx context.Context, user *User, cfg *PaymentConfig) float64 {
+	multiplier := defaultBalanceRechargeMultiplier
+	if cfg != nil {
+		multiplier = normalizeBalanceRechargeMultiplier(cfg.BalanceRechargeMultiplier)
+	}
+	if s == nil || s.entClient == nil || user == nil || user.MembershipExempt {
+		return multiplier
+	}
+	tierID := int64(0)
+	if user.MembershipTierID != nil {
+		tierID = *user.MembershipTierID
+	}
+	// Automatic memberships always use current thresholds, even when the stored
+	// assignment predates an administrator's tier changes.
+	if !user.MembershipTierManual {
+		id, _, found, err := resolveAutomaticMembershipTierForTotal(ctx, s.entClient, user.TotalRecharged)
+		if err != nil {
+			slog.Warn("failed to resolve automatic membership", "user_id", user.ID, "error", err)
+			return multiplier
+		}
+		if !found {
+			return multiplier
+		}
+		tierID = id
+	}
+	if tierID <= 0 && user.MembershipTierName == "" {
+		return multiplier
+	}
+	rows, err := s.entClient.QueryContext(ctx, `
+		SELECT recharge_multiplier
+		FROM membership_tiers
+		WHERE enabled = true
+		  AND (($1 > 0 AND id = $1) OR ($1 <= 0 AND LOWER(name) = LOWER($2)))
+		ORDER BY threshold_cny DESC, sort_order DESC, id DESC
+		LIMIT 1
+	`, tierID, user.MembershipTierName)
+	if err != nil {
+		slog.Warn("failed to resolve membership recharge multiplier", "user_id", user.ID, "error", err)
+		return multiplier
+	}
+	defer rows.Close()
+	if !rows.Next() {
+		return multiplier
+	}
+	var tierMultiplier float64
+	if err := rows.Scan(&tierMultiplier); err != nil {
+		slog.Warn("failed to scan membership recharge multiplier", "user_id", user.ID, "error", err)
+		return multiplier
+	}
+	return normalizeBalanceRechargeMultiplier(tierMultiplier)
 }
 
 func (s *PaymentService) validateOrderInput(ctx context.Context, req CreateOrderRequest, cfg *PaymentConfig) (*dbent.SubscriptionPlan, error) {

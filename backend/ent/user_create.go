@@ -354,6 +354,62 @@ func (_c *UserCreate) SetNillableTotalRecharged(v *float64) *UserCreate {
 	return _c
 }
 
+// SetMembershipTierID sets the "membership_tier_id" field.
+func (_c *UserCreate) SetMembershipTierID(v int64) *UserCreate {
+	_c.mutation.SetMembershipTierID(v)
+	return _c
+}
+
+// SetNillableMembershipTierID sets the "membership_tier_id" field if the given value is not nil.
+func (_c *UserCreate) SetNillableMembershipTierID(v *int64) *UserCreate {
+	if v != nil {
+		_c.SetMembershipTierID(*v)
+	}
+	return _c
+}
+
+// SetMembershipTierName sets the "membership_tier_name" field.
+func (_c *UserCreate) SetMembershipTierName(v string) *UserCreate {
+	_c.mutation.SetMembershipTierName(v)
+	return _c
+}
+
+// SetNillableMembershipTierName sets the "membership_tier_name" field if the given value is not nil.
+func (_c *UserCreate) SetNillableMembershipTierName(v *string) *UserCreate {
+	if v != nil {
+		_c.SetMembershipTierName(*v)
+	}
+	return _c
+}
+
+// SetMembershipTierManual sets the "membership_tier_manual" field.
+func (_c *UserCreate) SetMembershipTierManual(v bool) *UserCreate {
+	_c.mutation.SetMembershipTierManual(v)
+	return _c
+}
+
+// SetNillableMembershipTierManual sets the "membership_tier_manual" field if the given value is not nil.
+func (_c *UserCreate) SetNillableMembershipTierManual(v *bool) *UserCreate {
+	if v != nil {
+		_c.SetMembershipTierManual(*v)
+	}
+	return _c
+}
+
+// SetMembershipExempt sets the "membership_exempt" field.
+func (_c *UserCreate) SetMembershipExempt(v bool) *UserCreate {
+	_c.mutation.SetMembershipExempt(v)
+	return _c
+}
+
+// SetNillableMembershipExempt sets the "membership_exempt" field if the given value is not nil.
+func (_c *UserCreate) SetNillableMembershipExempt(v *bool) *UserCreate {
+	if v != nil {
+		_c.SetMembershipExempt(*v)
+	}
+	return _c
+}
+
 // SetRpmLimit sets the "rpm_limit" field.
 func (_c *UserCreate) SetRpmLimit(v int) *UserCreate {
 	_c.mutation.SetRpmLimit(v)
@@ -670,6 +726,18 @@ func (_c *UserCreate) defaults() error {
 		v := user.DefaultTotalRecharged
 		_c.mutation.SetTotalRecharged(v)
 	}
+	if _, ok := _c.mutation.MembershipTierName(); !ok {
+		v := user.DefaultMembershipTierName
+		_c.mutation.SetMembershipTierName(v)
+	}
+	if _, ok := _c.mutation.MembershipTierManual(); !ok {
+		v := user.DefaultMembershipTierManual
+		_c.mutation.SetMembershipTierManual(v)
+	}
+	if _, ok := _c.mutation.MembershipExempt(); !ok {
+		v := user.DefaultMembershipExempt
+		_c.mutation.SetMembershipExempt(v)
+	}
 	if _, ok := _c.mutation.RpmLimit(); !ok {
 		v := user.DefaultRpmLimit
 		_c.mutation.SetRpmLimit(v)
@@ -762,6 +830,15 @@ func (_c *UserCreate) check() error {
 	}
 	if _, ok := _c.mutation.TotalRecharged(); !ok {
 		return &ValidationError{Name: "total_recharged", err: errors.New(`ent: missing required field "User.total_recharged"`)}
+	}
+	if _, ok := _c.mutation.MembershipTierName(); !ok {
+		return &ValidationError{Name: "membership_tier_name", err: errors.New(`ent: missing required field "User.membership_tier_name"`)}
+	}
+	if _, ok := _c.mutation.MembershipTierManual(); !ok {
+		return &ValidationError{Name: "membership_tier_manual", err: errors.New(`ent: missing required field "User.membership_tier_manual"`)}
+	}
+	if _, ok := _c.mutation.MembershipExempt(); !ok {
+		return &ValidationError{Name: "membership_exempt", err: errors.New(`ent: missing required field "User.membership_exempt"`)}
 	}
 	if _, ok := _c.mutation.RpmLimit(); !ok {
 		return &ValidationError{Name: "rpm_limit", err: errors.New(`ent: missing required field "User.rpm_limit"`)}
@@ -888,6 +965,22 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.TotalRecharged(); ok {
 		_spec.SetField(user.FieldTotalRecharged, field.TypeFloat64, value)
 		_node.TotalRecharged = value
+	}
+	if value, ok := _c.mutation.MembershipTierID(); ok {
+		_spec.SetField(user.FieldMembershipTierID, field.TypeInt64, value)
+		_node.MembershipTierID = &value
+	}
+	if value, ok := _c.mutation.MembershipTierName(); ok {
+		_spec.SetField(user.FieldMembershipTierName, field.TypeString, value)
+		_node.MembershipTierName = value
+	}
+	if value, ok := _c.mutation.MembershipTierManual(); ok {
+		_spec.SetField(user.FieldMembershipTierManual, field.TypeBool, value)
+		_node.MembershipTierManual = value
+	}
+	if value, ok := _c.mutation.MembershipExempt(); ok {
+		_spec.SetField(user.FieldMembershipExempt, field.TypeBool, value)
+		_node.MembershipExempt = value
 	}
 	if value, ok := _c.mutation.RpmLimit(); ok {
 		_spec.SetField(user.FieldRpmLimit, field.TypeInt, value)
@@ -1499,6 +1592,66 @@ func (u *UserUpsert) AddTotalRecharged(v float64) *UserUpsert {
 	return u
 }
 
+// SetMembershipTierID sets the "membership_tier_id" field.
+func (u *UserUpsert) SetMembershipTierID(v int64) *UserUpsert {
+	u.Set(user.FieldMembershipTierID, v)
+	return u
+}
+
+// UpdateMembershipTierID sets the "membership_tier_id" field to the value that was provided on create.
+func (u *UserUpsert) UpdateMembershipTierID() *UserUpsert {
+	u.SetExcluded(user.FieldMembershipTierID)
+	return u
+}
+
+// AddMembershipTierID adds v to the "membership_tier_id" field.
+func (u *UserUpsert) AddMembershipTierID(v int64) *UserUpsert {
+	u.Add(user.FieldMembershipTierID, v)
+	return u
+}
+
+// ClearMembershipTierID clears the value of the "membership_tier_id" field.
+func (u *UserUpsert) ClearMembershipTierID() *UserUpsert {
+	u.SetNull(user.FieldMembershipTierID)
+	return u
+}
+
+// SetMembershipTierName sets the "membership_tier_name" field.
+func (u *UserUpsert) SetMembershipTierName(v string) *UserUpsert {
+	u.Set(user.FieldMembershipTierName, v)
+	return u
+}
+
+// UpdateMembershipTierName sets the "membership_tier_name" field to the value that was provided on create.
+func (u *UserUpsert) UpdateMembershipTierName() *UserUpsert {
+	u.SetExcluded(user.FieldMembershipTierName)
+	return u
+}
+
+// SetMembershipTierManual sets the "membership_tier_manual" field.
+func (u *UserUpsert) SetMembershipTierManual(v bool) *UserUpsert {
+	u.Set(user.FieldMembershipTierManual, v)
+	return u
+}
+
+// UpdateMembershipTierManual sets the "membership_tier_manual" field to the value that was provided on create.
+func (u *UserUpsert) UpdateMembershipTierManual() *UserUpsert {
+	u.SetExcluded(user.FieldMembershipTierManual)
+	return u
+}
+
+// SetMembershipExempt sets the "membership_exempt" field.
+func (u *UserUpsert) SetMembershipExempt(v bool) *UserUpsert {
+	u.Set(user.FieldMembershipExempt, v)
+	return u
+}
+
+// UpdateMembershipExempt sets the "membership_exempt" field to the value that was provided on create.
+func (u *UserUpsert) UpdateMembershipExempt() *UserUpsert {
+	u.SetExcluded(user.FieldMembershipExempt)
+	return u
+}
+
 // SetRpmLimit sets the "rpm_limit" field.
 func (u *UserUpsert) SetRpmLimit(v int) *UserUpsert {
 	u.Set(user.FieldRpmLimit, v)
@@ -1958,6 +2111,76 @@ func (u *UserUpsertOne) AddTotalRecharged(v float64) *UserUpsertOne {
 func (u *UserUpsertOne) UpdateTotalRecharged() *UserUpsertOne {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateTotalRecharged()
+	})
+}
+
+// SetMembershipTierID sets the "membership_tier_id" field.
+func (u *UserUpsertOne) SetMembershipTierID(v int64) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetMembershipTierID(v)
+	})
+}
+
+// AddMembershipTierID adds v to the "membership_tier_id" field.
+func (u *UserUpsertOne) AddMembershipTierID(v int64) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.AddMembershipTierID(v)
+	})
+}
+
+// UpdateMembershipTierID sets the "membership_tier_id" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateMembershipTierID() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateMembershipTierID()
+	})
+}
+
+// ClearMembershipTierID clears the value of the "membership_tier_id" field.
+func (u *UserUpsertOne) ClearMembershipTierID() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.ClearMembershipTierID()
+	})
+}
+
+// SetMembershipTierName sets the "membership_tier_name" field.
+func (u *UserUpsertOne) SetMembershipTierName(v string) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetMembershipTierName(v)
+	})
+}
+
+// UpdateMembershipTierName sets the "membership_tier_name" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateMembershipTierName() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateMembershipTierName()
+	})
+}
+
+// SetMembershipTierManual sets the "membership_tier_manual" field.
+func (u *UserUpsertOne) SetMembershipTierManual(v bool) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetMembershipTierManual(v)
+	})
+}
+
+// UpdateMembershipTierManual sets the "membership_tier_manual" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateMembershipTierManual() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateMembershipTierManual()
+	})
+}
+
+// SetMembershipExempt sets the "membership_exempt" field.
+func (u *UserUpsertOne) SetMembershipExempt(v bool) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetMembershipExempt(v)
+	})
+}
+
+// UpdateMembershipExempt sets the "membership_exempt" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateMembershipExempt() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateMembershipExempt()
 	})
 }
 
@@ -2589,6 +2812,76 @@ func (u *UserUpsertBulk) AddTotalRecharged(v float64) *UserUpsertBulk {
 func (u *UserUpsertBulk) UpdateTotalRecharged() *UserUpsertBulk {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateTotalRecharged()
+	})
+}
+
+// SetMembershipTierID sets the "membership_tier_id" field.
+func (u *UserUpsertBulk) SetMembershipTierID(v int64) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetMembershipTierID(v)
+	})
+}
+
+// AddMembershipTierID adds v to the "membership_tier_id" field.
+func (u *UserUpsertBulk) AddMembershipTierID(v int64) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.AddMembershipTierID(v)
+	})
+}
+
+// UpdateMembershipTierID sets the "membership_tier_id" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateMembershipTierID() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateMembershipTierID()
+	})
+}
+
+// ClearMembershipTierID clears the value of the "membership_tier_id" field.
+func (u *UserUpsertBulk) ClearMembershipTierID() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.ClearMembershipTierID()
+	})
+}
+
+// SetMembershipTierName sets the "membership_tier_name" field.
+func (u *UserUpsertBulk) SetMembershipTierName(v string) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetMembershipTierName(v)
+	})
+}
+
+// UpdateMembershipTierName sets the "membership_tier_name" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateMembershipTierName() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateMembershipTierName()
+	})
+}
+
+// SetMembershipTierManual sets the "membership_tier_manual" field.
+func (u *UserUpsertBulk) SetMembershipTierManual(v bool) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetMembershipTierManual(v)
+	})
+}
+
+// UpdateMembershipTierManual sets the "membership_tier_manual" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateMembershipTierManual() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateMembershipTierManual()
+	})
+}
+
+// SetMembershipExempt sets the "membership_exempt" field.
+func (u *UserUpsertBulk) SetMembershipExempt(v bool) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetMembershipExempt(v)
+	})
+}
+
+// UpdateMembershipExempt sets the "membership_exempt" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateMembershipExempt() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateMembershipExempt()
 	})
 }
 

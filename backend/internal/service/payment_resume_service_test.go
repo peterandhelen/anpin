@@ -82,15 +82,40 @@ func TestNormalizePaymentSource(t *testing.T) {
 func TestCanonicalizeReturnURL(t *testing.T) {
 	t.Parallel()
 
-	// Client-supplied query and fragment are both dropped: user-controlled
-	// pairs inside the signed return_url value could be smuggled into
-	// EasyPay-style sign base strings (issue #7881).
+	// Caller-supplied query and fragment are both stripped. Client-controlled
+	// pairs inside the signed return_url value can be smuggled into
+	// EasyPay-style sign base strings (issue #7875/#7881).
 	got, err := CanonicalizeReturnURL("https://example.com/payment/result?b=2#a", "example.com", "")
 	if err != nil {
 		t.Fatalf("CanonicalizeReturnURL returned error: %v", err)
 	}
 	if got != "https://example.com/payment/result" {
 		t.Fatalf("CanonicalizeReturnURL = %q, want %q", got, "https://example.com/payment/result")
+	}
+}
+
+func TestCanonicalizeReturnURLStripsInjectedQuery(t *testing.T) {
+	t.Parallel()
+
+	for _, raw := range []string{
+		"https://site.example.com/payment/result?trade_status=TRADE_SUCCESS&x=1",
+		"https://site.example.com/payment/result?",
+		"https://site.example.com/payment/result?order_id=99&out_trade_no=ORDER123&status=success&trade_status=TRADE_SUCCESS",
+	} {
+		got, err := CanonicalizeReturnURL(raw, "site.example.com", "")
+		if err != nil {
+			t.Fatalf("CanonicalizeReturnURL(%q) returned error: %v", raw, err)
+		}
+		if got != "https://site.example.com/payment/result" {
+			t.Fatalf("CanonicalizeReturnURL(%q) = %q, want query stripped", raw, got)
+		}
+		parsed, err := url.Parse(got)
+		if err != nil {
+			t.Fatalf("url.Parse returned error: %v", err)
+		}
+		if parsed.RawQuery != "" || parsed.ForceQuery {
+			t.Fatalf("CanonicalizeReturnURL(%q) kept a query: %q", raw, got)
+		}
 	}
 }
 
@@ -173,7 +198,7 @@ func TestCanonicalizeReturnURLAllowsConfiguredFrontendHost(t *testing.T) {
 		t.Fatalf("CanonicalizeReturnURL returned error: %v", err)
 	}
 	// The host allowlist still applies, but client query parameters are
-	// always dropped (issue #7881: signed-value parameter smuggling).
+	// always dropped (issue #7875/#7881: signed-value parameter smuggling).
 	if got != "https://app.example.com/payment/result" {
 		t.Fatalf("CanonicalizeReturnURL = %q, want %q", got, "https://app.example.com/payment/result")
 	}
@@ -203,8 +228,9 @@ func TestBuildPaymentReturnURL(t *testing.T) {
 		t.Fatalf("buildPaymentReturnURL should strip fragments, got %q", parsed.Fragment)
 	}
 	query := parsed.Query()
-	if query.Get("from") != "checkout" {
-		t.Fatalf("expected original query to be preserved, got %q", query.Get("from"))
+	// The base query must not be carried over (issue #7875/#7881).
+	if query.Has("from") {
+		t.Fatalf("base query must be dropped, got from=%q in %q", query.Get("from"), got)
 	}
 	if query.Get("order_id") != strconv.FormatInt(42, 10) {
 		t.Fatalf("order_id = %q", query.Get("order_id"))
@@ -217,6 +243,40 @@ func TestBuildPaymentReturnURL(t *testing.T) {
 	}
 	if query.Get("status") != "success" {
 		t.Fatalf("status = %q", query.Get("status"))
+	}
+}
+
+func TestBuildPaymentReturnURLOnlyServerSideParams(t *testing.T) {
+	t.Parallel()
+
+	got, err := buildPaymentReturnURL(
+		"https://site.example.com/payment/result?trade_status=TRADE_SUCCESS&x=1&status=pending&order_id=7",
+		99, "ORDER123", "resume-token",
+	)
+	if err != nil {
+		t.Fatalf("buildPaymentReturnURL returned error: %v", err)
+	}
+	parsed, err := url.Parse(got)
+	if err != nil {
+		t.Fatalf("url.Parse returned error: %v", err)
+	}
+	query := parsed.Query()
+	want := map[string]string{
+		"order_id":     "99",
+		"out_trade_no": "ORDER123",
+		"resume_token": "resume-token",
+		"status":       "success",
+	}
+	if len(query) != len(want) {
+		t.Fatalf("query keys = %v, want exactly %v (url=%q)", query, want, got)
+	}
+	for k, v := range want {
+		if vals := query[k]; len(vals) != 1 || vals[0] != v {
+			t.Fatalf("query[%q] = %v, want [%q] (url=%q)", k, vals, v, got)
+		}
+	}
+	if parsed.RawQuery != "order_id=99&out_trade_no=ORDER123&resume_token=resume-token&status=success" {
+		t.Fatalf("RawQuery = %q", parsed.RawQuery)
 	}
 }
 

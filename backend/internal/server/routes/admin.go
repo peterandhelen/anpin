@@ -40,6 +40,12 @@ func RegisterAdminRoutes(
 		// 用户管理
 		registerUserManagementRoutes(admin, h)
 
+		membershipTiers := admin.Group("/membership/tiers")
+		membershipTiers.GET("", h.Membership.AdminListTiers)
+		membershipTiers.POST("", h.Membership.AdminCreateTier)
+		membershipTiers.PUT("/:id", h.Membership.AdminUpdateTier)
+		membershipTiers.DELETE("/:id", h.Membership.AdminDeleteTier)
+
 		// 分组管理
 		registerGroupRoutes(admin, h)
 
